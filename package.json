@@ -14,7 +14,7 @@
     "test": "vitest run",
     "check:browser": "tsx scripts/check-browser-safe.ts",
     "audit:repos": "tsx scripts/audit.ts",
-    "ci": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm check:browser && pnpm test"
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm check:browser && pnpm test"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -14,7 +14,7 @@ Requires Node 24 and pnpm.
 
 ```bash
 pnpm install
-pnpm ci
+pnpm check
 ```
 
 Repo audit (needs a read-only GitHub token in `REPO_READ_TOKEN`):

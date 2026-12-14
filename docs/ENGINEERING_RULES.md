@@ -74,7 +74,7 @@ Internship work appears as plaque text only, supplied by the owner. No code and 
 - Vitest for every package; fast-check property tests for the compiler; Playwright for the browser (list view with WebGL disabled, keyboard-only navigation, accessibility checks).
 - Analyzer fixtures each have a hand-written expected IR. The fixture gate passes only when every fixture matches exactly in CI.
 - Determinism: compiling the same IR twice, in separate processes, must give byte-identical output.
-- CI runs `pnpm ci`: lint, format check, typecheck, browser-safety check, tests.
+- CI runs `pnpm check`: lint, format check, typecheck, browser-safety check, tests.
 
 ## Commit style
 
