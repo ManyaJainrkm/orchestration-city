@@ -178,7 +178,7 @@ async function auditRepo(repo: RepoConfig, cfg: CityConfig, now: Date): Promise<
   );
   const myEmails = new Set(mine.map((c) => c.commit.author.email.toLowerCase()));
 
-  const share = blameRepo(repo, treeRes.tree, myEmails, errors);
+  const share = blameRepo(repo, branch, head.sha, treeRes.tree, myEmails, errors);
 
   const audit: RepoAudit = {
     repo,
@@ -204,6 +204,8 @@ async function auditRepo(repo: RepoConfig, cfg: CityConfig, now: Date): Promise<
 /** Owner's share of current non-blank lines in analyzable files, by git blame. */
 function blameRepo(
   repo: RepoConfig,
+  branch: string,
+  sha: string,
   tree: TreeEntry[],
   myEmails: Set<string>,
   errors: string[],
@@ -214,10 +216,14 @@ function blameRepo(
   const env = { ...process.env, GIT_LFS_SKIP_SMUDGE: "1", GIT_TERMINAL_PROMPT: "0" };
   try {
     if (existsSync(dir)) {
-      execFileSync("git", ["-C", dir, "fetch", "--quiet", "origin", "+HEAD:HEAD"], {
-        env,
-        stdio: "ignore",
-      });
+      execFileSync(
+        "git",
+        ["-C", dir, "fetch", "--quiet", "origin", `+refs/heads/${branch}:refs/heads/${branch}`],
+        {
+          env,
+          stdio: "ignore",
+        },
+      );
     } else {
       // Bare clone: no working tree, so nothing from the repo is ever checked out or run.
       execFileSync(
@@ -246,7 +252,7 @@ function blameRepo(
     try {
       const out = execFileSync(
         "git",
-        ["-C", dir, "blame", "-w", "-M", "-C", "--line-porcelain", "HEAD", "--", e.path],
+        ["-C", dir, "blame", "-w", "-M", "-C", "--line-porcelain", sha, "--", e.path],
         {
           env,
           maxBuffer: 64 * 1024 * 1024,
