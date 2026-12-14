@@ -41,8 +41,21 @@ const headers = {
   "User-Agent": "orchestration-city-audit",
 };
 
+/** fetch with retries for network errors and 5xx responses (3 tries, growing delay). */
+async function fetchRetry(url: string, init: RequestInit): Promise<Response> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch(url, init);
+      if (res.status < 500 || attempt === 3) return res;
+    } catch (err) {
+      if (attempt === 3) throw err;
+    }
+    await new Promise((r) => setTimeout(r, 1000 * attempt));
+  }
+}
+
 async function getJson<T>(url: string): Promise<{ data: T; next: string | null }> {
-  const res = await fetch(url, { headers });
+  const res = await fetchRetry(url, { headers });
   if (!res.ok) throw new Error(`GET ${url} -> ${res.status}`);
   return { data: (await res.json()) as T, next: parseNextLink(res.headers.get("link")) };
 }
@@ -60,7 +73,7 @@ async function getAll<T>(url: string, pick: (page: unknown) => T[], maxPages = 2
 
 async function getRaw(owner: string, name: string, sha: string, path: string): Promise<string> {
   const url = `https://raw.githubusercontent.com/${owner}/${name}/${sha}/${path.split("/").map(encodeURIComponent).join("/")}`;
-  const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  const res = await fetchRetry(url, { headers: { Authorization: `Bearer ${token}` } });
   if (!res.ok) throw new Error(`raw ${path} -> ${res.status}`);
   return res.text();
 }
@@ -364,11 +377,19 @@ async function main() {
   );
   const now = new Date();
   const audits: RepoAudit[] = [];
+  const failures: string[] = [];
   for (const repo of cfg.halls.flatMap((h) => h.repos)) {
     console.error(`auditing ${repo.owner}/${repo.name} ...`);
-    audits.push(await auditRepo(repo, cfg, now));
+    try {
+      audits.push(await auditRepo(repo, cfg, now));
+    } catch (err) {
+      // One repo failing is recorded in the report; it never stops the audit.
+      failures.push(`${repo.owner}/${repo.name}: ${String(err)}`);
+    }
   }
-  const md = report(audits, now);
+  let md = report(audits, now);
+  if (failures.length)
+    md += `\n## Repos that could not be audited\n\n${failures.map((f) => `- ${f}`).join("\n")}\n`;
   const outDir = join(ROOT, "docs", "audit");
   mkdirSync(outDir, { recursive: true });
   const out = join(outDir, `${now.toISOString().slice(0, 10)}.md`);
