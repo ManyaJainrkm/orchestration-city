@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "ownerLogin": "ManyaJainrkm",
+  "ciStaleAfterDays": 30,
+  "activityWindowDays": 30,
+  "halls": [
+    {
+      "id": "ai-agents",
+      "title": "AI and Agents",
+      "key": { "tonic": "E", "mode": "minor" },
+      "bpm": 120,
+      "feel": "half-time",
+      "repos": [
+        {
+          "owner": "f1-t",
+          "name": "agentic-ai",
+          "ownership": "team",
+          "included": true,
+          "ciWorkflows": [".github/workflows/tests.yml"]
+        },
+        {
+          "owner": "saksh12",
+          "name": "firsthour",
+          "ownership": "team",
+          "included": true,
+          "ciWorkflows": [".github/workflows/tests.yml"]
+        },
+        {
+          "owner": "ManyaJainrkm",
+          "name": "Sage-Project",
+          "ownership": "own",
+          "included": true,
+          "ciWorkflows": [],
+          "note": "CI workflow to be added by pull request (Day 1)."
+        },
+        {
+          "owner": "ManyaJainrkm",
+          "name": "venn-connections",
+          "ownership": "own",
+          "included": true,
+          "ciWorkflows": [],
+          "note": "CI workflow to be added by pull request (Day 1). Old deploy runs do not count."
+        },
+        {
+          "owner": "ManyaJainrkm",
+          "name": "cf_ai_deploycoach",
+          "ownership": "own",
+          "included": true,
+          "ciWorkflows": [],
+          "note": "CI workflow to be added by pull request (Day 1)."
+        },
+        {
+          "owner": "ManyaJainrkm",
+          "name": "setu",
+          "ownership": "own",
+          "included": false,
+          "ciWorkflows": [],
+          "note": "Candidate: included only if the audit finds meaningful JavaScript. Its Pages deploy is not CI."
+        }
+      ]
+    }
+  ],
+  "classified": [{ "id": "safexpress-internship", "plaqueText": null }]
+}
