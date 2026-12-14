@@ -7,7 +7,10 @@
     {
       "id": "ai-agents",
       "title": "AI and Agents",
-      "key": { "tonic": "E", "mode": "minor" },
+      "key": {
+        "tonic": "E",
+        "mode": "minor"
+      },
       "bpm": 120,
       "feel": "half-time",
       "repos": [
@@ -31,7 +34,7 @@
           "ownership": "own",
           "included": true,
           "ciWorkflows": [],
-          "note": "CI workflow to be added by pull request (Day 1)."
+          "note": "CI workflow .github/workflows/ci.yml proposed in pull request #1; listed in ciWorkflows once merged."
         },
         {
           "owner": "ManyaJainrkm",
@@ -39,7 +42,7 @@
           "ownership": "own",
           "included": true,
           "ciWorkflows": [],
-          "note": "CI workflow to be added by pull request (Day 1). Old deploy runs do not count."
+          "note": "CI workflow .github/workflows/ci.yml proposed in pull request #1; listed in ciWorkflows once merged."
         },
         {
           "owner": "ManyaJainrkm",
@@ -47,7 +50,7 @@
           "ownership": "own",
           "included": true,
           "ciWorkflows": [],
-          "note": "CI workflow to be added by pull request (Day 1)."
+          "note": "CI workflow .github/workflows/ci.yml proposed in pull request #1; listed in ciWorkflows once merged."
         },
         {
           "owner": "ManyaJainrkm",
@@ -60,5 +63,10 @@
       ]
     }
   ],
-  "classified": [{ "id": "safexpress-internship", "plaqueText": null }]
+  "classified": [
+    {
+      "id": "safexpress-internship",
+      "plaqueText": null
+    }
+  ]
 }
