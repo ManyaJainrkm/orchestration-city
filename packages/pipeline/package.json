@@ -1,0 +1,12 @@
+{
+  "name": "@orchestration-city/pipeline",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orchestration-city/schema": "workspace:*",
+    "@orchestration-city/analyzer": "workspace:*"
+  }
+}
