@@ -1,0 +1,85 @@
+# Decision log
+
+Every real choice: what was picked, the alternatives, and why. Newest decisions at the bottom. Status is `decided`, `proposed` (waiting for the owner) or `superseded`.
+
+## D1. TypeScript everywhere, Node 24 LTS, pnpm workspaces (decided, Dec 14)
+
+- **Alternatives:** a Python pipeline with a TypeScript frontend.
+- **Why:** one zod schema package is shared by the pipeline, the compiler and the browser, so the IR and score types cannot drift between the code that writes them and the code that reads them.
+
+## D2. Vite + React single-page app (decided, Dec 14)
+
+- **Alternatives:** Next.js.
+- **Why:** nothing is server-rendered; all data is static JSON. Next.js would add a server runtime and conventions this app never uses. Vite gives simple manual chunking, which the 3 s gate needs (3D and audio load lazily).
+
+## D3. Cloudflare Pages + one Pages Function (decided, Dec 14)
+
+- **Alternatives:** Vercel with one serverless function.
+- **Why:** immutable atomic deployments, a free tier, built-in rate limiting, and a platform AI binding, so the function holds no third-party key. The owner has deployed two earlier projects on the same platform. Vercel would work equally well.
+
+## D4. `web-tree-sitter` (WASM) with pinned grammars (decided, Dec 14)
+
+- **Alternatives:** native `tree-sitter` Node bindings.
+- **Why:** no native compile step in CI, the same parser in Node and in a browser (needed for D11), and exact grammar files pinned and hashed into `manifest.parserVersion`. Slower than native; irrelevant at this scale.
+
+## D5. Embeddings: Workers AI `@cf/baai/bge-base-en-v1.5` (decided, Dec 14; terms re-checked Day 6)
+
+- **Alternatives:** a hosted proprietary embedding model.
+- **Why:** the same model is used at build time and request time, which is required because vectors from different models cannot be compared. Open weights, so the choice is reproducible and explainable. Availability, limits and data-retention terms are verified on Day 6.
+
+## D6. Vitest, fast-check, Playwright (decided, Dec 14)
+
+- **Alternatives:** Jest.
+- **Why:** native ESM and TypeScript, one runner for every package; fast-check for compiler properties; Playwright for no-WebGL, keyboard and accessibility checks.
+
+## D7. String samples from VSCO 2 Community Edition, CC0 (decided, Dec 14; license re-checked Day 4)
+
+- **Alternatives:** pure synthesis.
+- **Why:** synthesized strings sound cheap and would fail the listening test. CC0 carries no attribution or license risk. Samples load lazily.
+
+## D8. Fine-grained read-only token `REPO_READ_TOKEN` (decided, Dec 14)
+
+- **Alternatives:** the default workflow token.
+- **Why:** a separate, higher rate limit and an explicit read-only scope.
+
+## D9. Low-poly 3D rendered as pixel art (decided, Dec 14)
+
+- **Alternatives:** hand-drawn 2D sprites and tiles.
+- **Why:** matches the pixel-art references while keeping one 3D scene where players animate from the score and the camera can enter the hall. Rendering at a low internal resolution also makes the phone frame-rate gate easier.
+
+## D10. Identity: config stores only the GitHub login (decided, Dec 14)
+
+- **Alternatives:** list commit emails in config.
+- **Why:** no email in any tracked file. At run time the pipeline lists the commits GitHub links to the login and takes their author emails as "mine", held in memory only. New emails linked to the account are picked up automatically. Teammates' emails are never stored.
+
+## D11. Visitor cities run entirely in the visitor's browser (decided, Dec 14; built after Dec 24)
+
+- **Alternatives:** a serverless function that fetches and analyzes on demand.
+- **Why:** no server, no token, no stored data, and visitors spend their own GitHub rate limit. The only cost before Dec 24: the analyzer core and compiler import no Node APIs, enforced in CI. Details in `PLAN.md` section 10.
+
+## D12. TypeScript 6.0, pinned; dependencies at least one day old (decided, Dec 14)
+
+- **Alternatives:** TypeScript 7.0 (the latest release).
+- **Why:** the lint toolchain (typescript-eslint 8.75) supports TypeScript only below 6.1. Lint coverage matters more than the newer compiler for this project. The package manager's release-age policy rejected two packages published the same day, so the previous releases are pinned instead of adding policy exceptions: a release that has been public for a day has had a chance to be pulled if it was compromised.
+
+## D13. Naming checks run in local git hooks, not in CI (decided, Dec 14)
+
+- **Alternatives:** a naming scan script in the repo, run in CI.
+- **Why:** a tracked scanner would have to contain, or trivially encode, the very words the rule bans. Local `pre-commit`, `commit-msg` and `pre-push` hooks block bad commits before they exist, and a local full-history scan runs before the first push and on Day 10.
+
+## D14. Which workflows count as CI (proposed, Dec 14)
+
+- **Proposal:** only test workflows: `tests.yml` in `f1-t/agentic-ai` and `saksh12/firsthour`, and the new CI workflows for the owner's three repos once merged. Deploy workflows (for example `setu`'s Pages deploy) do not count. Until a repo's CI workflow is merged, it shows "No CI configured".
+- **Alternatives:** every workflow on the default branch.
+- **Why:** "CI health" should mean tests and lint passing. A deploy failing for an account reason is not CI health, and a deleted deploy workflow (as in `venn-connections`) would otherwise show as failing forever.
+
+## D15. CI state across several configured workflows (decided, Dec 14)
+
+- **Rule:** each configured workflow gets its own state from its runs on the default branch. The repo state is the most severe: failing, then in progress, then stale/unknown, then passing. A repo with no configured workflows is "No CI configured".
+- **Alternatives:** take the single latest run across all configured workflows.
+- **Why:** with one latest run, a failing test workflow could be hidden by a later passing lint workflow.
+
+## D16. `ciStaleAfterDays` = 30 (proposed, Dec 14)
+
+- **Alternatives:** 7, 90, or never stale.
+- **Why:** a verdict older than a month says little about the repo today, so it shows as stale/unknown, which is neutral, not failing. Configurable per city.
