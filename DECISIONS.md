@@ -83,3 +83,10 @@ Every real choice: what was picked, the alternatives, and why. Newest decisions 
 
 - **Alternatives:** 7, 90, or never stale.
 - **Why:** a verdict older than a month says little about the repo today, so it shows as stale/unknown, which is neutral, not failing. Configurable per city.
+
+## D17. Leave `setu` out of the hall (proposed, Dec 14)
+
+- **Finding (Day 1 audit):** `setu` has about 947 non-blank lines of JavaScript, but git blame credits 0 of its 829 lines in analyzable files to the owner's linked identity. Every JavaScript line was committed under a different author identity, an automated coding assistant.
+- **Proposal:** keep `setu` as a candidate (`included: false`) and leave it out of the hall.
+- **Alternatives:** include it, which under the attribution rules means every file plays as accompaniment and Evidence Mode lists nothing for it.
+- **Why:** a repo in the city should carry evidence the owner can defend line by line. An own repo with no owner-attributed code helps neither the music nor the recruiter view.
