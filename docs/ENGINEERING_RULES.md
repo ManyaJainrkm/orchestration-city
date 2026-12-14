@@ -10,7 +10,7 @@ GitHub repos become a city. Each repo's code is compiled into music played in a 
 
 In priority order. A lower item never takes time from a higher one.
 
-1. **Analysis pipeline**: file filtering, Tree-sitter parsing (Python and JS/TS only), stable symbol IDs, a call graph with each edge marked `resolved` or `inferred`, entry points (including framework hooks), and a language-neutral codebase IR.
+1. **Analysis pipeline**: file filtering, Tree-sitter parsing (Python and JS/TS only), stable symbol IDs, a call graph with each edge marked `resolved` or `inferred`, entry points (including framework hooks), and a language-neutral codebase IR. Stable symbol IDs are fully qualified: `owner/repo/path/file.ext::symbol`. Motif seeds use the full ID, never the bare function name.
 2. **Score compiler**: reads only the IR and outputs deterministic score JSON. Motif identity comes from stable symbol IDs; variations come from current structure. Phrase arcs, cadences, call and response, notes snapped to scale and grid. Three layers: notes from structure, fullness from 30-day commit activity, tuning from CI health.
 3. **Recruiter layer**: a list view that works without WebGL or sound, Evidence Mode panels, five CI states, and job description matching that shows evidence and what is missing per requirement, never a percentage.
 4. **One concert hall** (AI and Agents: E minor, chamber strings, one shared audio transport at 120 BPM in half-time feel), its interior, and a small sunset plaza with one building per repo.

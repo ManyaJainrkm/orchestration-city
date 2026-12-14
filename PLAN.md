@@ -105,7 +105,7 @@ config/city.config.json
 ## 4. Key technical designs (summaries; full specs go in docs and DECISIONS.md)
 
 ### 4.1 Stable symbol IDs
-`<path>::<qualified name>`, for example `agents/router.py::pick_persona`, `src/app.tsx::App`, `api/server.py::Store.save`. Nested functions use `outer/inner`. Anonymous functions (inline callbacks) use `<parent>/<anon:k>` where `k` is the ordinal among anonymous siblings. Redefinitions in the same scope get `#2`. Line numbers are never part of an ID, so edits that move code do not change identity. Known limit: a rename or file move creates a new ID (a new motif). This is stated in the docs, not hidden.
+Fully qualified: `<owner>/<repo>/<path>::<qualified name>`, for example `f1-t/agentic-ai/agents/router.py::pick_persona`, `manyajainrkm/venn-connections/src/app.tsx::App`. Owner and repo are lower-cased (GitHub treats them case-insensitively); the path keeps its case. Motif seeds hash the full ID, never the bare function name, so `App` in two repos gets two different motifs. Decided Dec 14 (D18). Nested functions use `outer/inner`. Anonymous functions (inline callbacks) use `<parent>/<anon:k>` where `k` is the ordinal among anonymous siblings. Redefinitions in the same scope get `#2`. Line numbers are never part of an ID, so edits that move code do not change identity. Known limit: renaming a symbol, moving a file, or renaming or transferring a repo creates new IDs (new motifs). This is stated in the docs, not hidden.
 
 ### 4.2 Call edges
 - `resolved`: target found through lexical scope, same-module definition, `self`/`this` inside the defining class, or an import of an in-repo module.

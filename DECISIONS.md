@@ -90,3 +90,9 @@ Every real choice: what was picked, the alternatives, and why. Newest decisions 
 - **Proposal:** keep `setu` as a candidate (`included: false`) and leave it out of the hall.
 - **Alternatives:** include it, which under the attribution rules means every file plays as accompaniment and Evidence Mode lists nothing for it.
 - **Why:** a repo in the city should carry evidence the owner can defend line by line. An own repo with no owner-attributed code helps neither the music nor the recruiter view.
+
+## D18. Fully qualified symbol IDs (decided, Dec 14)
+
+- **Rule:** stable symbol IDs are `owner/repo/path/file.ext::symbol`, for example `f1-t/agentic-ai/agents/router.py::pick_persona`. Owner and repo are lower-cased; the path keeps its case. Motif seeds hash the full ID, never the bare function name.
+- **Alternatives:** IDs relative to the repo (`path::symbol`); GitHub's numeric repo id as the prefix.
+- **Why:** repo-relative IDs collide across repos (two `src/app.tsx::App` would play the same motif), and a bare function name collides everywhere (`main`, `handler`). The owner/repo prefix is readable in Evidence Mode and in a code review, which a numeric id is not. Cost, stated plainly: renaming or transferring a repo changes every motif in it, the same trade-off as a file move.
