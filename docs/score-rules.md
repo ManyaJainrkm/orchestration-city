@@ -1,6 +1,6 @@
 # Score compiler rules
 
-Status: proposal for the owner's line-by-line review (D26 to D29). Nothing here is built yet.
+Status: decided Dec 15, reviewed by the owner (D26 to D29). Built in `packages/compiler`.
 
 The compiler turns one repo's IR into the score its section plays in the hall. It is a pure function: `compile(ir, context) -> score`. No clock, no I/O, no `Math.random`. The only randomness is a PRNG seeded from stable symbol IDs. The score format is `packages/schema/src/score.ts`.
 
@@ -20,12 +20,12 @@ The music comes from the static structure of the code. It is a reading of that s
 
 ## 3. Which code plays, in what order
 
-1. **Playable symbols** are named functions and methods. An anonymous function (`<anon:k>`) folds into its nearest named ancestor: its lines, branches and loops are added to the ancestor's, its nesting counts toward the ancestor's, and its call edges count as the ancestor's. Modules and classes do not play; their edges are followed.
-2. **Reading order** is a breadth-first walk over the call graph. It starts from the entry points, ordered by kind (script, package-entry, worker-handler, durable-object, route, cli-command, ui-component, test), then by ID. From each symbol it follows resolved edges, then inferred candidates, each in ID order; an entry class also reaches its methods. Then it starts again from each unreferenced symbol (no incoming edge, not an entry point), in ID order, until every playable symbol has a place.
-3. **Reach** is how the walk first got to a symbol: `entry`, `resolved`, `inferred` (only through a guessed edge) or `unreferenced`.
+1. **Playable symbols** are named functions and methods. An anonymous function (`<anon:k>`) folds into its nearest named ancestor: its lines, branches and loops are added to the ancestor's, the ancestor's nesting is the deeper of the two, and its call edges count as the ancestor's. An anonymous function with no named function around it (a top-level callback, such as a test block) plays on its own. Modules and classes do not play; their edges are followed.
+2. **Reading order** is a breadth-first walk over the call graph. It starts from the entry points, ordered by kind (script, package-entry, worker-handler, durable-object, route, cli-command, ui-component, test), then by ID, and walks from one entry point at a time, so each entry point is followed by the code it calls. The methods of an entry class count as entry points: the runtime calls them. From each symbol it follows resolved edges, then inferred candidates, each in ID order. Then it starts again from each node nothing calls (unreferenced code, and module-level code), in ID order, and finally from code that is called only inside its own unreached cycle, so every playable symbol has a place.
+3. **Reach** is how the walk first got to a symbol: `entry` (always, for an entry point), `resolved`, `inferred` (only through a guessed edge) or `unreferenced`.
 4. **Melody** is the owner's code: blame credits the owner with more than half of the symbol's lines (folded), it is not template code (D19), and it is not unreferenced. Melody plays in reading order.
 5. **Accompaniment** is everything else that plays: teammates' code, template code and unreferenced code, in reading order. Teammates' code never plays the melody.
-6. **Budget:** a section lasts at most 8 periods (32 bars, 64 seconds). The melody line fills periods in reading order until the budget is used or the melody runs out. Code past the budget does not play; Evidence Mode lists exactly what did.
+6. **Budget:** a section lasts at most 8 periods (32 bars, 64 seconds). The melody line fills periods in reading order until the budget is used or the melody runs out. Code past the budget does not play; Evidence Mode lists exactly what did. A repo with none of the owner's code reached has an empty section.
 
 ## 4. Form
 
@@ -48,7 +48,7 @@ Each symbol has a motif: a one-bar rhythm cell plus a melodic contour, chosen fr
 | Loops: 1 or more                                   | viola ostinato (root and fifth of each chord) under the phrase                                                 |
 | Nesting depth 0, 1, 2, 3 or more                   | register centred on E4, G4, B4 or E5                                                                           |
 | Calls itself                                       | canon: the second violin enters half a bar later, an octave lower                                              |
-| In a cycle of calls with other functions           | trade: violins I and II take turns, bar by bar                                                                 |
+| In a cycle of calls with other functions           | trade: violins I and II take turns, bar by bar (a function that also calls itself plays the canon instead)     |
 | Same syntax shape as other functions (fingerprint) | unison: up to 2 of the other functions' files double the line. The group plays once, seeded by its smallest ID |
 | Reached through an inferred edge                   | quieter than a resolved one                                                                                    |
 | Unreferenced                                       | accompaniment, softly, in the background                                                                       |
@@ -57,13 +57,13 @@ Each symbol has a motif: a one-bar rhythm cell plus a melodic contour, chosen fr
 
 ## 6. Loudness
 
-MIDI velocity. Melody: `entry` 96, `resolved` 84, `inferred` 70, plus a phrase arc (+0 to +8) and +4 on the first note of each bar. Second violin devices: melody minus 12. Ostinato: 56. Accompaniment: 44 to 60 by fullness. Continuo: 60.
+MIDI velocity. Melody: `entry` 96, `resolved` 84, `inferred` 70, plus a phrase arc (+0 to +8) and +4 on the first note of each bar. Second violin devices: melody minus 12. Unison players: melody minus 8. Ostinato: 56. Accompaniment: 44 to 60 by fullness. Continuo: 60.
 
 ## 7. Players and voices
 
-- **Voices:** violin I (melody), violin II (canon, trade, echo), viola (ostinato or accompaniment), cello (accompaniment), bass (continuo). Within a voice, notes never overlap. The most notes sounding at once is 7 (melody plus 2 unison players, then one note each on violin II, viola, cello and bass), under the hall's cap of 8.
-- **Players** are files. Each note is played by the file of the symbol it comes from (a unison note by the file of the duplicate). The first 12 files to play get seats on stage; later files play from one back desk.
-- **Continuo:** the bass plays the root of each bar's chord. It is the hall's fixed progression and does not come from code. It is the same for every repo, and the UI says so.
+- **Voices:** violin I (melody), violin II (canon, trade, echo), viola (ostinato or accompaniment), cello (accompaniment), bass (continuo). Within a voice, one player's notes never overlap. The most notes sounding at once is 7 (melody plus 2 unison players, then one note each on violin II, viola, cello and bass), under the hall's cap of 8.
+- **Players** are files. Each note is played by the file of the symbol it comes from (a unison note by the file of the duplicate). The first 12 files to play get seats on stage; later files play from one back desk. When files on the back desk play the same note at the same time, the desk plays it once.
+- **Continuo:** the bass plays the root of each bar's chord, near G2 (E2, A2, B2, C3). It is the hall's fixed progression and does not come from code. It is the same for every repo, and the UI says so.
 
 ## 8. Daily layers
 
@@ -74,7 +74,7 @@ MIDI velocity. Melody: `entry` 96, `resolved` 84, `inferred` 70, plus a phrase a
 
 - Every array in the score is sorted and the schema checks it; JSON keys are written in sorted order; there are no floats.
 - CI compiles the same IR twice in separate processes and compares bytes.
-- Property tests (fast-check) on generated IRs: every pitch is in the key, every note is inside its phrase, no voice overlaps itself, at most 8 notes sound at once, no player is detuned unless CI is failing, and the same input gives the same output.
+- Property tests (fast-check) on generated IRs: every pitch is in the key, every note is inside its phrase, no player overlaps itself within a voice, at most 8 notes sound at once, no player is detuned unless CI is failing, and the same input gives the same output.
 
 ## 10. The hall
 
