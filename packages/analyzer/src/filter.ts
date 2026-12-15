@@ -3,10 +3,9 @@
  * Pure functions on paths and text. No Node APIs, so this also runs in a browser.
  */
 
-export type Language = "python" | "javascript" | "jsx" | "typescript" | "tsx";
+import type { Language, SkipReason } from "@orchestration-city/schema";
 
-export type SkipReason =
-  "vendored" | "generated" | "minified" | "too-large" | "declarations" | "unsupported-language";
+export type { Language, SkipReason };
 
 export type PathVerdict =
   { analyze: true; language: Language } | { analyze: false; reason: SkipReason };
