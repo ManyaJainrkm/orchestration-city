@@ -1,0 +1,4 @@
+{
+  "notOwner": { "lib.py": [[5, 9]] },
+  "template": { "paths": ["starter.ts"], "symbols": ["lib.py::Tool/weather"] }
+}

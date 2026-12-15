@@ -1,0 +1,46 @@
+{
+  "irVersion": 1,
+  "repo": {
+    "owner": "fixtures",
+    "name": "generated-files",
+    "commit": "0000000000000000000000000000000000000000"
+  },
+  "files": [
+    { "path": "README.md", "status": "skipped", "reason": "unsupported-language" },
+    { "path": "build/out.js", "status": "skipped", "reason": "generated" },
+    { "path": "src/big.py", "status": "skipped", "reason": "too-large" },
+    { "path": "src/client.gen.ts", "status": "skipped", "reason": "generated" },
+    { "path": "src/long.js", "status": "skipped", "reason": "minified" },
+    { "path": "src/marked.ts", "status": "skipped", "reason": "generated" },
+    { "path": "src/real.py", "status": "analyzed", "language": "python", "lines": 2 },
+    { "path": "src/schema_pb2.py", "status": "skipped", "reason": "generated" },
+    { "path": "src/types.d.ts", "status": "skipped", "reason": "declarations" },
+    { "path": "static/app.min.js", "status": "skipped", "reason": "minified" },
+    { "path": "third_party/x.py", "status": "skipped", "reason": "vendored" },
+    { "path": "vendor/lib.js", "status": "skipped", "reason": "vendored" }
+  ],
+  "symbols": [
+    {
+      "id": "fixtures/generated-files/src/real.py::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 2 },
+      "metrics": { "lines": 0, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 0, "template": false }
+    },
+    {
+      "id": "fixtures/generated-files/src/real.py::ok",
+      "kind": "function",
+      "parent": "fixtures/generated-files/src/real.py::<module>",
+      "lines": { "start": 1, "end": 2 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    }
+  ],
+  "calls": [],
+  "entryPoints": []
+}

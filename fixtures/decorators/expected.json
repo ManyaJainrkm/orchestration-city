@@ -1,0 +1,209 @@
+{
+  "irVersion": 1,
+  "repo": {
+    "owner": "fixtures",
+    "name": "decorators",
+    "commit": "0000000000000000000000000000000000000000"
+  },
+  "files": [
+    { "path": "py/deco.py", "status": "analyzed", "language": "python", "lines": 25 },
+    { "path": "ts/deco.ts", "status": "analyzed", "language": "typescript", "lines": 16 }
+  ],
+  "symbols": [
+    {
+      "id": "fixtures/decorators/py/deco.py::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 38 },
+      "metrics": { "lines": 1, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 1, "template": false }
+    },
+    {
+      "id": "fixtures/decorators/py/deco.py::Service",
+      "kind": "class",
+      "parent": "fixtures/decorators/py/deco.py::<module>",
+      "lines": { "start": 30, "end": 38 },
+      "metrics": { "lines": 1, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 2, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 1, "template": false }
+    },
+    {
+      "id": "fixtures/decorators/py/deco.py::Service/build",
+      "kind": "method",
+      "parent": "fixtures/decorators/py/deco.py::Service",
+      "lines": { "start": 35, "end": 38 },
+      "metrics": { "lines": 4, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": "@py-build",
+      "authorship": { "ownerLines": 4, "template": false }
+    },
+    {
+      "id": "fixtures/decorators/py/deco.py::Service/name",
+      "kind": "method",
+      "parent": "fixtures/decorators/py/deco.py::Service",
+      "lines": { "start": 31, "end": 33 },
+      "metrics": { "lines": 3, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    },
+    {
+      "id": "fixtures/decorators/py/deco.py::load",
+      "kind": "function",
+      "parent": "fixtures/decorators/py/deco.py::<module>",
+      "lines": { "start": 19, "end": 21 },
+      "metrics": { "lines": 3, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    },
+    {
+      "id": "fixtures/decorators/py/deco.py::logged",
+      "kind": "function",
+      "parent": "fixtures/decorators/py/deco.py::<module>",
+      "lines": { "start": 4, "end": 9 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 1, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/decorators/py/deco.py::logged/wrapper",
+      "kind": "function",
+      "parent": "fixtures/decorators/py/deco.py::logged",
+      "lines": { "start": 5, "end": 7 },
+      "metrics": { "lines": 3, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 1 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    },
+    {
+      "id": "fixtures/decorators/py/deco.py::retry",
+      "kind": "function",
+      "parent": "fixtures/decorators/py/deco.py::<module>",
+      "lines": { "start": 12, "end": 16 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/decorators/py/deco.py::retry/decorate",
+      "kind": "function",
+      "parent": "fixtures/decorators/py/deco.py::retry",
+      "lines": { "start": 13, "end": 14 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/decorators/py/deco.py::save",
+      "kind": "function",
+      "parent": "fixtures/decorators/py/deco.py::<module>",
+      "lines": { "start": 24, "end": 27 },
+      "metrics": { "lines": 4, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": "@py-save",
+      "authorship": { "ownerLines": 4, "template": false }
+    },
+    {
+      "id": "fixtures/decorators/ts/deco.ts::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 19 },
+      "metrics": { "lines": 1, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 1, "template": false }
+    },
+    {
+      "id": "fixtures/decorators/ts/deco.ts::ChatAgent",
+      "kind": "class",
+      "parent": "fixtures/decorators/ts/deco.ts::<module>",
+      "lines": { "start": 8, "end": 19 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 1, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/decorators/ts/deco.ts::ChatAgent/load",
+      "kind": "method",
+      "parent": "fixtures/decorators/ts/deco.ts::ChatAgent",
+      "lines": { "start": 9, "end": 12 },
+      "metrics": { "lines": 4, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": "@ts-load",
+      "authorship": { "ownerLines": 4, "template": false }
+    },
+    {
+      "id": "fixtures/decorators/ts/deco.ts::ChatAgent/save",
+      "kind": "method",
+      "parent": "fixtures/decorators/ts/deco.ts::ChatAgent",
+      "lines": { "start": 14, "end": 18 },
+      "metrics": { "lines": 5, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": "@ts-save",
+      "authorship": { "ownerLines": 5, "template": false }
+    },
+    {
+      "id": "fixtures/decorators/ts/deco.ts::logged",
+      "kind": "function",
+      "parent": "fixtures/decorators/ts/deco.ts::<module>",
+      "lines": { "start": 3, "end": 6 },
+      "metrics": { "lines": 4, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": "@ts-logged",
+      "authorship": { "ownerLines": 4, "template": false }
+    }
+  ],
+  "calls": [
+    {
+      "kind": "resolved",
+      "from": "fixtures/decorators/py/deco.py::<module>",
+      "to": "fixtures/decorators/py/deco.py::logged",
+      "via": "decorator",
+      "count": 2
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/decorators/py/deco.py::<module>",
+      "to": "fixtures/decorators/py/deco.py::retry",
+      "via": "decorator",
+      "count": 1
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/decorators/py/deco.py::Service",
+      "to": "fixtures/decorators/py/deco.py::logged",
+      "via": "decorator",
+      "count": 1
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/decorators/py/deco.py::Service/build",
+      "to": "fixtures/decorators/py/deco.py::Service",
+      "via": "call",
+      "count": 1
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/decorators/ts/deco.ts::ChatAgent",
+      "to": "fixtures/decorators/ts/deco.ts::logged",
+      "via": "decorator",
+      "count": 2
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/decorators/ts/deco.ts::ChatAgent/save",
+      "to": "fixtures/decorators/ts/deco.ts::ChatAgent/load",
+      "via": "call",
+      "count": 1
+    }
+  ],
+  "entryPoints": []
+}

@@ -1,0 +1,203 @@
+{
+  "irVersion": 1,
+  "repo": {
+    "owner": "fixtures",
+    "name": "direct-calls",
+    "commit": "0000000000000000000000000000000000000000"
+  },
+  "files": [
+    { "path": "py/app.py", "status": "analyzed", "language": "python", "lines": 9 },
+    { "path": "py/helpers.py", "status": "analyzed", "language": "python", "lines": 2 },
+    { "path": "py/util.py", "status": "analyzed", "language": "python", "lines": 3 },
+    { "path": "ts/app.ts", "status": "analyzed", "language": "typescript", "lines": 11 },
+    { "path": "ts/helpers.ts", "status": "analyzed", "language": "typescript", "lines": 3 },
+    { "path": "ts/util.ts", "status": "analyzed", "language": "typescript", "lines": 4 }
+  ],
+  "symbols": [
+    {
+      "id": "fixtures/direct-calls/py/app.py::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 13 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/direct-calls/py/app.py::run",
+      "kind": "function",
+      "parent": "fixtures/direct-calls/py/app.py::<module>",
+      "lines": { "start": 5, "end": 9 },
+      "metrics": { "lines": 5, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 1, "unresolvable": 0 },
+      "fingerprint": "@py-run",
+      "authorship": { "ownerLines": 5, "template": false }
+    },
+    {
+      "id": "fixtures/direct-calls/py/app.py::shout",
+      "kind": "function",
+      "parent": "fixtures/direct-calls/py/app.py::<module>",
+      "lines": { "start": 12, "end": 13 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 1, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/direct-calls/py/helpers.py::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 2 },
+      "metrics": { "lines": 0, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 0, "template": false }
+    },
+    {
+      "id": "fixtures/direct-calls/py/helpers.py::greet",
+      "kind": "function",
+      "parent": "fixtures/direct-calls/py/helpers.py::<module>",
+      "lines": { "start": 1, "end": 2 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/direct-calls/py/util.py::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 5 },
+      "metrics": { "lines": 1, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 1, "template": false }
+    },
+    {
+      "id": "fixtures/direct-calls/py/util.py::read_name",
+      "kind": "function",
+      "parent": "fixtures/direct-calls/py/util.py::<module>",
+      "lines": { "start": 4, "end": 5 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 1, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/direct-calls/ts/app.ts::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 13 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/direct-calls/ts/app.ts::run",
+      "kind": "function",
+      "parent": "fixtures/direct-calls/ts/app.ts::<module>",
+      "lines": { "start": 4, "end": 9 },
+      "metrics": { "lines": 6, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 1, "unresolvable": 0 },
+      "fingerprint": "@ts-run",
+      "authorship": { "ownerLines": 6, "template": false }
+    },
+    {
+      "id": "fixtures/direct-calls/ts/app.ts::shout",
+      "kind": "function",
+      "parent": "fixtures/direct-calls/ts/app.ts::<module>",
+      "lines": { "start": 11, "end": 13 },
+      "metrics": { "lines": 3, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 1, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    },
+    {
+      "id": "fixtures/direct-calls/ts/helpers.ts::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 3 },
+      "metrics": { "lines": 0, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 0, "template": false }
+    },
+    {
+      "id": "fixtures/direct-calls/ts/helpers.ts::greet",
+      "kind": "function",
+      "parent": "fixtures/direct-calls/ts/helpers.ts::<module>",
+      "lines": { "start": 1, "end": 3 },
+      "metrics": { "lines": 3, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    },
+    {
+      "id": "fixtures/direct-calls/ts/util.ts::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 5 },
+      "metrics": { "lines": 1, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 1, "template": false }
+    },
+    {
+      "id": "fixtures/direct-calls/ts/util.ts::readName",
+      "kind": "function",
+      "parent": "fixtures/direct-calls/ts/util.ts::<module>",
+      "lines": { "start": 3, "end": 5 },
+      "metrics": { "lines": 3, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 1, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    }
+  ],
+  "calls": [
+    {
+      "kind": "resolved",
+      "from": "fixtures/direct-calls/py/app.py::run",
+      "to": "fixtures/direct-calls/py/app.py::shout",
+      "via": "call",
+      "count": 1
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/direct-calls/py/app.py::run",
+      "to": "fixtures/direct-calls/py/helpers.py::greet",
+      "via": "call",
+      "count": 1
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/direct-calls/py/app.py::run",
+      "to": "fixtures/direct-calls/py/util.py::read_name",
+      "via": "call",
+      "count": 1
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/direct-calls/ts/app.ts::run",
+      "to": "fixtures/direct-calls/ts/app.ts::shout",
+      "via": "call",
+      "count": 1
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/direct-calls/ts/app.ts::run",
+      "to": "fixtures/direct-calls/ts/helpers.ts::greet",
+      "via": "call",
+      "count": 1
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/direct-calls/ts/app.ts::run",
+      "to": "fixtures/direct-calls/ts/util.ts::readName",
+      "via": "call",
+      "count": 1
+    }
+  ],
+  "entryPoints": []
+}

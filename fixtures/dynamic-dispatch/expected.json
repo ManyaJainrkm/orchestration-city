@@ -1,0 +1,201 @@
+{
+  "irVersion": 1,
+  "repo": {
+    "owner": "fixtures",
+    "name": "dynamic-dispatch",
+    "commit": "0000000000000000000000000000000000000000"
+  },
+  "files": [
+    { "path": "py/dispatch.py", "status": "analyzed", "language": "python", "lines": 14 },
+    { "path": "ts/dispatch.ts", "status": "analyzed", "language": "typescript", "lines": 21 }
+  ],
+  "symbols": [
+    {
+      "id": "fixtures/dynamic-dispatch/py/dispatch.py::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 19 },
+      "metrics": { "lines": 0, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 0, "template": false }
+    },
+    {
+      "id": "fixtures/dynamic-dispatch/py/dispatch.py::DbStore",
+      "kind": "class",
+      "parent": "fixtures/dynamic-dispatch/py/dispatch.py::<module>",
+      "lines": { "start": 9, "end": 11 },
+      "metrics": { "lines": 1, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 1, "template": false }
+    },
+    {
+      "id": "fixtures/dynamic-dispatch/py/dispatch.py::DbStore/save",
+      "kind": "method",
+      "parent": "fixtures/dynamic-dispatch/py/dispatch.py::DbStore",
+      "lines": { "start": 10, "end": 11 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/dynamic-dispatch/py/dispatch.py::FileStore",
+      "kind": "class",
+      "parent": "fixtures/dynamic-dispatch/py/dispatch.py::<module>",
+      "lines": { "start": 1, "end": 6 },
+      "metrics": { "lines": 1, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 1, "template": false }
+    },
+    {
+      "id": "fixtures/dynamic-dispatch/py/dispatch.py::FileStore/save",
+      "kind": "method",
+      "parent": "fixtures/dynamic-dispatch/py/dispatch.py::FileStore",
+      "lines": { "start": 2, "end": 3 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/dynamic-dispatch/py/dispatch.py::FileStore/write",
+      "kind": "method",
+      "parent": "fixtures/dynamic-dispatch/py/dispatch.py::FileStore",
+      "lines": { "start": 5, "end": 6 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/dynamic-dispatch/py/dispatch.py::persist",
+      "kind": "function",
+      "parent": "fixtures/dynamic-dispatch/py/dispatch.py::<module>",
+      "lines": { "start": 14, "end": 19 },
+      "metrics": { "lines": 6, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 1, "unresolvable": 3 },
+      "fingerprint": "@py-persist",
+      "authorship": { "ownerLines": 6, "template": false }
+    },
+    {
+      "id": "fixtures/dynamic-dispatch/ts/dispatch.ts::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 25 },
+      "metrics": { "lines": 1, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 1, "template": false }
+    },
+    {
+      "id": "fixtures/dynamic-dispatch/ts/dispatch.ts::DbStore",
+      "kind": "class",
+      "parent": "fixtures/dynamic-dispatch/ts/dispatch.ts::<module>",
+      "lines": { "start": 11, "end": 15 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/dynamic-dispatch/ts/dispatch.ts::DbStore/save",
+      "kind": "method",
+      "parent": "fixtures/dynamic-dispatch/ts/dispatch.ts::DbStore",
+      "lines": { "start": 12, "end": 14 },
+      "metrics": { "lines": 3, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    },
+    {
+      "id": "fixtures/dynamic-dispatch/ts/dispatch.ts::FileStore",
+      "kind": "class",
+      "parent": "fixtures/dynamic-dispatch/ts/dispatch.ts::<module>",
+      "lines": { "start": 1, "end": 9 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/dynamic-dispatch/ts/dispatch.ts::FileStore/save",
+      "kind": "method",
+      "parent": "fixtures/dynamic-dispatch/ts/dispatch.ts::FileStore",
+      "lines": { "start": 2, "end": 4 },
+      "metrics": { "lines": 3, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    },
+    {
+      "id": "fixtures/dynamic-dispatch/ts/dispatch.ts::FileStore/write",
+      "kind": "method",
+      "parent": "fixtures/dynamic-dispatch/ts/dispatch.ts::FileStore",
+      "lines": { "start": 6, "end": 8 },
+      "metrics": { "lines": 3, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    },
+    {
+      "id": "fixtures/dynamic-dispatch/ts/dispatch.ts::persist",
+      "kind": "function",
+      "parent": "fixtures/dynamic-dispatch/ts/dispatch.ts::<module>",
+      "lines": { "start": 19, "end": 25 },
+      "metrics": { "lines": 6, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 2 },
+      "fingerprint": "@ts-persist",
+      "authorship": { "ownerLines": 6, "template": false }
+    },
+    {
+      "id": "fixtures/dynamic-dispatch/ts/dispatch.ts::persist/table.save",
+      "kind": "function",
+      "parent": "fixtures/dynamic-dispatch/ts/dispatch.ts::persist",
+      "lines": { "start": 21, "end": 21 },
+      "metrics": { "lines": 1, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 1, "template": false }
+    }
+  ],
+  "calls": [
+    {
+      "kind": "resolved",
+      "from": "fixtures/dynamic-dispatch/py/dispatch.py::FileStore/save",
+      "to": "fixtures/dynamic-dispatch/py/dispatch.py::FileStore/write",
+      "via": "call",
+      "count": 1
+    },
+    {
+      "kind": "inferred",
+      "from": "fixtures/dynamic-dispatch/py/dispatch.py::persist",
+      "candidates": [
+        "fixtures/dynamic-dispatch/py/dispatch.py::DbStore/save",
+        "fixtures/dynamic-dispatch/py/dispatch.py::FileStore/save"
+      ],
+      "via": "call",
+      "count": 1
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/dynamic-dispatch/ts/dispatch.ts::FileStore/save",
+      "to": "fixtures/dynamic-dispatch/ts/dispatch.ts::FileStore/write",
+      "via": "call",
+      "count": 1
+    },
+    {
+      "kind": "inferred",
+      "from": "fixtures/dynamic-dispatch/ts/dispatch.ts::persist",
+      "candidates": [
+        "fixtures/dynamic-dispatch/ts/dispatch.ts::DbStore/save",
+        "fixtures/dynamic-dispatch/ts/dispatch.ts::FileStore/save"
+      ],
+      "via": "call",
+      "count": 1
+    }
+  ],
+  "entryPoints": []
+}

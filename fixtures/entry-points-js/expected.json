@@ -1,0 +1,273 @@
+{
+  "irVersion": 1,
+  "repo": {
+    "owner": "fixtures",
+    "name": "entry-points-js",
+    "commit": "0000000000000000000000000000000000000000"
+  },
+  "files": [
+    { "path": "bin/cli.js", "status": "analyzed", "language": "javascript", "lines": 3 },
+    { "path": "package.json", "status": "skipped", "reason": "unsupported-language" },
+    { "path": "src/app.test.ts", "status": "analyzed", "language": "typescript", "lines": 8 },
+    { "path": "src/index.js", "status": "analyzed", "language": "javascript", "lines": 3 },
+    { "path": "src/routes/index.tsx", "status": "analyzed", "language": "tsx", "lines": 9 },
+    { "path": "src/server.ts", "status": "analyzed", "language": "typescript", "lines": 15 },
+    { "path": "wrangler.jsonc", "status": "skipped", "reason": "unsupported-language" }
+  ],
+  "symbols": [
+    {
+      "id": "fixtures/entry-points-js/bin/cli.js::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 4 },
+      "metrics": { "lines": 3, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-js/src/app.test.ts::<anon:1>",
+      "kind": "function",
+      "parent": "fixtures/entry-points-js/src/app.test.ts::<module>",
+      "lines": { "start": 4, "end": 9 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 2, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-js/src/app.test.ts::<anon:1>/<anon:1>",
+      "kind": "function",
+      "parent": "fixtures/entry-points-js/src/app.test.ts::<anon:1>",
+      "lines": { "start": 5, "end": 7 },
+      "metrics": { "lines": 3, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 2, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-js/src/app.test.ts::<anon:1>/<anon:2>",
+      "kind": "function",
+      "parent": "fixtures/entry-points-js/src/app.test.ts::<anon:1>",
+      "lines": { "start": 8, "end": 8 },
+      "metrics": { "lines": 1, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 1, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-js/src/app.test.ts::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 9 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 1, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-js/src/index.js::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 3 },
+      "metrics": { "lines": 0, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 0, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-js/src/index.js::start",
+      "kind": "function",
+      "parent": "fixtures/entry-points-js/src/index.js::<module>",
+      "lines": { "start": 1, "end": 3 },
+      "metrics": { "lines": 3, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-js/src/routes/index.tsx::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 13 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 1, "unresolvable": 1 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-js/src/routes/index.tsx::Footer",
+      "kind": "function",
+      "parent": "fixtures/entry-points-js/src/routes/index.tsx::<module>",
+      "lines": { "start": 13, "end": 13 },
+      "metrics": { "lines": 1, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 1, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-js/src/routes/index.tsx::Greeting",
+      "kind": "function",
+      "parent": "fixtures/entry-points-js/src/routes/index.tsx::<module>",
+      "lines": { "start": 9, "end": 11 },
+      "metrics": { "lines": 3, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-js/src/routes/index.tsx::Home",
+      "kind": "function",
+      "parent": "fixtures/entry-points-js/src/routes/index.tsx::<module>",
+      "lines": { "start": 5, "end": 7 },
+      "metrics": { "lines": 3, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-js/src/server.ts::<anon:1>",
+      "kind": "function",
+      "parent": "fixtures/entry-points-js/src/server.ts::<module>",
+      "lines": { "start": 10, "end": 10 },
+      "metrics": { "lines": 1, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 1, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 1, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-js/src/server.ts::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 20 },
+      "metrics": { "lines": 5, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 3, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 5, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-js/src/server.ts::RoomState",
+      "kind": "class",
+      "parent": "fixtures/entry-points-js/src/server.ts::<module>",
+      "lines": { "start": 18, "end": 20 },
+      "metrics": { "lines": 3, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-js/src/server.ts::default.fetch",
+      "kind": "function",
+      "parent": "fixtures/entry-points-js/src/server.ts::<module>",
+      "lines": { "start": 13, "end": 15 },
+      "metrics": { "lines": 3, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 1, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-js/src/server.ts::health",
+      "kind": "function",
+      "parent": "fixtures/entry-points-js/src/server.ts::<module>",
+      "lines": { "start": 5, "end": 7 },
+      "metrics": { "lines": 3, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 1, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    }
+  ],
+  "calls": [
+    {
+      "kind": "resolved",
+      "from": "fixtures/entry-points-js/bin/cli.js::<module>",
+      "to": "fixtures/entry-points-js/src/index.js::start",
+      "via": "call",
+      "count": 1
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/entry-points-js/src/app.test.ts::<anon:1>/<anon:1>",
+      "to": "fixtures/entry-points-js/src/index.js::start",
+      "via": "call",
+      "count": 1
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/entry-points-js/src/routes/index.tsx::<module>",
+      "to": "fixtures/entry-points-js/src/routes/index.tsx::Home",
+      "via": "callback",
+      "count": 1
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/entry-points-js/src/routes/index.tsx::Home",
+      "to": "fixtures/entry-points-js/src/routes/index.tsx::Greeting",
+      "via": "call",
+      "count": 1
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/entry-points-js/src/server.ts::<module>",
+      "to": "fixtures/entry-points-js/src/server.ts::health",
+      "via": "callback",
+      "count": 1
+    }
+  ],
+  "entryPoints": [
+    {
+      "symbol": "fixtures/entry-points-js/bin/cli.js::<module>",
+      "kind": "package-entry",
+      "rule": "js-package-bin"
+    },
+    {
+      "symbol": "fixtures/entry-points-js/src/app.test.ts::<anon:1>/<anon:1>",
+      "kind": "test",
+      "rule": "js-test-block"
+    },
+    {
+      "symbol": "fixtures/entry-points-js/src/app.test.ts::<anon:1>/<anon:2>",
+      "kind": "test",
+      "rule": "js-test-block"
+    },
+    {
+      "symbol": "fixtures/entry-points-js/src/index.js::<module>",
+      "kind": "package-entry",
+      "rule": "js-package-main"
+    },
+    {
+      "symbol": "fixtures/entry-points-js/src/routes/index.tsx::<module>",
+      "kind": "route",
+      "rule": "js-file-route"
+    },
+    {
+      "symbol": "fixtures/entry-points-js/src/routes/index.tsx::Footer",
+      "kind": "ui-component",
+      "rule": "js-exported-component"
+    },
+    {
+      "symbol": "fixtures/entry-points-js/src/routes/index.tsx::Home",
+      "kind": "ui-component",
+      "rule": "js-exported-component"
+    },
+    {
+      "symbol": "fixtures/entry-points-js/src/server.ts::<anon:1>",
+      "kind": "route",
+      "rule": "js-handler-registration"
+    },
+    {
+      "symbol": "fixtures/entry-points-js/src/server.ts::RoomState",
+      "kind": "durable-object",
+      "rule": "js-durable-object"
+    },
+    {
+      "symbol": "fixtures/entry-points-js/src/server.ts::default.fetch",
+      "kind": "worker-handler",
+      "rule": "js-worker-fetch"
+    },
+    {
+      "symbol": "fixtures/entry-points-js/src/server.ts::health",
+      "kind": "route",
+      "rule": "js-handler-registration"
+    }
+  ]
+}

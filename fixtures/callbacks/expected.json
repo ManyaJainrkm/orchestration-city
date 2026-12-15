@@ -1,0 +1,169 @@
+{
+  "irVersion": 1,
+  "repo": {
+    "owner": "fixtures",
+    "name": "callbacks",
+    "commit": "0000000000000000000000000000000000000000"
+  },
+  "files": [
+    { "path": "py/cb.py", "status": "analyzed", "language": "python", "lines": 11 },
+    { "path": "ts/cb.ts", "status": "analyzed", "language": "typescript", "lines": 15 }
+  ],
+  "symbols": [
+    {
+      "id": "fixtures/callbacks/py/cb.py::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 19 },
+      "metrics": { "lines": 1, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 1, "template": false }
+    },
+    {
+      "id": "fixtures/callbacks/py/cb.py::double",
+      "kind": "function",
+      "parent": "fixtures/callbacks/py/cb.py::<module>",
+      "lines": { "start": 14, "end": 15 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/callbacks/py/cb.py::on_tick",
+      "kind": "function",
+      "parent": "fixtures/callbacks/py/cb.py::<module>",
+      "lines": { "start": 4, "end": 5 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/callbacks/py/cb.py::schedule",
+      "kind": "function",
+      "parent": "fixtures/callbacks/py/cb.py::<module>",
+      "lines": { "start": 8, "end": 11 },
+      "metrics": { "lines": 4, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 5, "unresolvable": 0 },
+      "fingerprint": "@py-schedule",
+      "authorship": { "ownerLines": 4, "template": false }
+    },
+    {
+      "id": "fixtures/callbacks/py/cb.py::weight",
+      "kind": "function",
+      "parent": "fixtures/callbacks/py/cb.py::<module>",
+      "lines": { "start": 18, "end": 19 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/callbacks/ts/cb.ts::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 18 },
+      "metrics": { "lines": 0, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 0, "template": false }
+    },
+    {
+      "id": "fixtures/callbacks/ts/cb.ts::double",
+      "kind": "function",
+      "parent": "fixtures/callbacks/ts/cb.ts::<module>",
+      "lines": { "start": 5, "end": 7 },
+      "metrics": { "lines": 3, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    },
+    {
+      "id": "fixtures/callbacks/ts/cb.ts::onTick",
+      "kind": "function",
+      "parent": "fixtures/callbacks/ts/cb.ts::<module>",
+      "lines": { "start": 1, "end": 3 },
+      "metrics": { "lines": 3, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    },
+    {
+      "id": "fixtures/callbacks/ts/cb.ts::register",
+      "kind": "function",
+      "parent": "fixtures/callbacks/ts/cb.ts::<module>",
+      "lines": { "start": 16, "end": 18 },
+      "metrics": { "lines": 3, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 1, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    },
+    {
+      "id": "fixtures/callbacks/ts/cb.ts::schedule",
+      "kind": "function",
+      "parent": "fixtures/callbacks/ts/cb.ts::<module>",
+      "lines": { "start": 9, "end": 14 },
+      "metrics": { "lines": 5, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 3, "unresolvable": 0 },
+      "fingerprint": "@ts-schedule",
+      "authorship": { "ownerLines": 5, "template": false }
+    },
+    {
+      "id": "fixtures/callbacks/ts/cb.ts::schedule/<anon:1>",
+      "kind": "function",
+      "parent": "fixtures/callbacks/ts/cb.ts::schedule",
+      "lines": { "start": 13, "end": 13 },
+      "metrics": { "lines": 1, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 1, "template": false }
+    }
+  ],
+  "calls": [
+    {
+      "kind": "resolved",
+      "from": "fixtures/callbacks/py/cb.py::schedule",
+      "to": "fixtures/callbacks/py/cb.py::double",
+      "via": "callback",
+      "count": 1
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/callbacks/py/cb.py::schedule",
+      "to": "fixtures/callbacks/py/cb.py::on_tick",
+      "via": "callback",
+      "count": 1
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/callbacks/py/cb.py::schedule",
+      "to": "fixtures/callbacks/py/cb.py::weight",
+      "via": "callback",
+      "count": 1
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/callbacks/ts/cb.ts::schedule",
+      "to": "fixtures/callbacks/ts/cb.ts::double",
+      "via": "callback",
+      "count": 2
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/callbacks/ts/cb.ts::schedule",
+      "to": "fixtures/callbacks/ts/cb.ts::onTick",
+      "via": "callback",
+      "count": 1
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/callbacks/ts/cb.ts::schedule",
+      "to": "fixtures/callbacks/ts/cb.ts::register",
+      "via": "call",
+      "count": 1
+    }
+  ],
+  "entryPoints": []
+}

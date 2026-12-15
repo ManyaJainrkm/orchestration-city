@@ -3,3 +3,4 @@ references
 .cache
 docs/audit
 PLAN.md
+fixtures/*/repo

@@ -1,0 +1,116 @@
+{
+  "irVersion": 1,
+  "repo": {
+    "owner": "fixtures",
+    "name": "control-flow",
+    "commit": "0000000000000000000000000000000000000000"
+  },
+  "files": [
+    { "path": "py/flow.py", "status": "analyzed", "language": "python", "lines": 27 },
+    { "path": "ts/flow.ts", "status": "analyzed", "language": "typescript", "lines": 42 }
+  ],
+  "symbols": [
+    {
+      "id": "fixtures/control-flow/py/flow.py::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 33 },
+      "metrics": { "lines": 0, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 0, "template": false }
+    },
+    {
+      "id": "fixtures/control-flow/py/flow.py::classify",
+      "kind": "function",
+      "parent": "fixtures/control-flow/py/flow.py::<module>",
+      "lines": { "start": 1, "end": 12 },
+      "metrics": { "lines": 12, "branches": 2, "loops": 2, "maxNesting": 3 },
+      "calls": { "external": 3, "unresolvable": 0 },
+      "fingerprint": "@py-classify",
+      "authorship": { "ownerLines": 12, "template": false }
+    },
+    {
+      "id": "fixtures/control-flow/py/flow.py::evens",
+      "kind": "function",
+      "parent": "fixtures/control-flow/py/flow.py::<module>",
+      "lines": { "start": 15, "end": 16 },
+      "metrics": { "lines": 2, "branches": 1, "loops": 1, "maxNesting": 1 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/control-flow/py/flow.py::label",
+      "kind": "function",
+      "parent": "fixtures/control-flow/py/flow.py::<module>",
+      "lines": { "start": 26, "end": 33 },
+      "metrics": { "lines": 8, "branches": 2, "loops": 0, "maxNesting": 1 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": "@py-label",
+      "authorship": { "ownerLines": 8, "template": false }
+    },
+    {
+      "id": "fixtures/control-flow/py/flow.py::safe_div",
+      "kind": "function",
+      "parent": "fixtures/control-flow/py/flow.py::<module>",
+      "lines": { "start": 19, "end": 23 },
+      "metrics": { "lines": 5, "branches": 1, "loops": 0, "maxNesting": 1 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": "@py-safe",
+      "authorship": { "ownerLines": 5, "template": false }
+    },
+    {
+      "id": "fixtures/control-flow/ts/flow.ts::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 45 },
+      "metrics": { "lines": 0, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 0, "template": false }
+    },
+    {
+      "id": "fixtures/control-flow/ts/flow.ts::classify",
+      "kind": "function",
+      "parent": "fixtures/control-flow/ts/flow.ts::<module>",
+      "lines": { "start": 1, "end": 16 },
+      "metrics": { "lines": 16, "branches": 2, "loops": 2, "maxNesting": 3 },
+      "calls": { "external": 3, "unresolvable": 0 },
+      "fingerprint": "@ts-classify",
+      "authorship": { "ownerLines": 16, "template": false }
+    },
+    {
+      "id": "fixtures/control-flow/ts/flow.ts::countDown",
+      "kind": "function",
+      "parent": "fixtures/control-flow/ts/flow.ts::<module>",
+      "lines": { "start": 37, "end": 45 },
+      "metrics": { "lines": 9, "branches": 1, "loops": 2, "maxNesting": 2 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": "@ts-count",
+      "authorship": { "ownerLines": 9, "template": false }
+    },
+    {
+      "id": "fixtures/control-flow/ts/flow.ts::label",
+      "kind": "function",
+      "parent": "fixtures/control-flow/ts/flow.ts::<module>",
+      "lines": { "start": 26, "end": 35 },
+      "metrics": { "lines": 10, "branches": 2, "loops": 0, "maxNesting": 1 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": "@ts-label",
+      "authorship": { "ownerLines": 10, "template": false }
+    },
+    {
+      "id": "fixtures/control-flow/ts/flow.ts::safeDiv",
+      "kind": "function",
+      "parent": "fixtures/control-flow/ts/flow.ts::<module>",
+      "lines": { "start": 18, "end": 24 },
+      "metrics": { "lines": 7, "branches": 1, "loops": 0, "maxNesting": 1 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": "@ts-safe",
+      "authorship": { "ownerLines": 7, "template": false }
+    }
+  ],
+  "calls": [],
+  "entryPoints": []
+}

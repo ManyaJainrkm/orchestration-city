@@ -1,0 +1,139 @@
+{
+  "irVersion": 1,
+  "repo": {
+    "owner": "fixtures",
+    "name": "recursion",
+    "commit": "0000000000000000000000000000000000000000"
+  },
+  "files": [
+    { "path": "py/rec.py", "status": "analyzed", "language": "python", "lines": 8 },
+    { "path": "ts/rec.ts", "status": "analyzed", "language": "typescript", "lines": 10 }
+  ],
+  "symbols": [
+    {
+      "id": "fixtures/recursion/py/rec.py::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 12 },
+      "metrics": { "lines": 0, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 0, "template": false }
+    },
+    {
+      "id": "fixtures/recursion/py/rec.py::factorial",
+      "kind": "function",
+      "parent": "fixtures/recursion/py/rec.py::<module>",
+      "lines": { "start": 1, "end": 4 },
+      "metrics": { "lines": 4, "branches": 1, "loops": 0, "maxNesting": 1 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": "@py-fact",
+      "authorship": { "ownerLines": 4, "template": false }
+    },
+    {
+      "id": "fixtures/recursion/py/rec.py::is_even",
+      "kind": "function",
+      "parent": "fixtures/recursion/py/rec.py::<module>",
+      "lines": { "start": 7, "end": 8 },
+      "metrics": { "lines": 2, "branches": 1, "loops": 0, "maxNesting": 1 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/recursion/py/rec.py::is_odd",
+      "kind": "function",
+      "parent": "fixtures/recursion/py/rec.py::<module>",
+      "lines": { "start": 11, "end": 12 },
+      "metrics": { "lines": 2, "branches": 1, "loops": 0, "maxNesting": 1 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/recursion/ts/rec.ts::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 12 },
+      "metrics": { "lines": 0, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 0, "template": false }
+    },
+    {
+      "id": "fixtures/recursion/ts/rec.ts::factorial",
+      "kind": "function",
+      "parent": "fixtures/recursion/ts/rec.ts::<module>",
+      "lines": { "start": 1, "end": 6 },
+      "metrics": { "lines": 6, "branches": 1, "loops": 0, "maxNesting": 1 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": "@ts-fact",
+      "authorship": { "ownerLines": 6, "template": false }
+    },
+    {
+      "id": "fixtures/recursion/ts/rec.ts::isEven",
+      "kind": "function",
+      "parent": "fixtures/recursion/ts/rec.ts::<module>",
+      "lines": { "start": 8, "end": 8 },
+      "metrics": { "lines": 1, "branches": 1, "loops": 0, "maxNesting": 1 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 1, "template": false }
+    },
+    {
+      "id": "fixtures/recursion/ts/rec.ts::isOdd",
+      "kind": "function",
+      "parent": "fixtures/recursion/ts/rec.ts::<module>",
+      "lines": { "start": 10, "end": 12 },
+      "metrics": { "lines": 3, "branches": 1, "loops": 0, "maxNesting": 1 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    }
+  ],
+  "calls": [
+    {
+      "kind": "resolved",
+      "from": "fixtures/recursion/py/rec.py::factorial",
+      "to": "fixtures/recursion/py/rec.py::factorial",
+      "via": "call",
+      "count": 1
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/recursion/py/rec.py::is_even",
+      "to": "fixtures/recursion/py/rec.py::is_odd",
+      "via": "call",
+      "count": 1
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/recursion/py/rec.py::is_odd",
+      "to": "fixtures/recursion/py/rec.py::is_even",
+      "via": "call",
+      "count": 1
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/recursion/ts/rec.ts::factorial",
+      "to": "fixtures/recursion/ts/rec.ts::factorial",
+      "via": "call",
+      "count": 1
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/recursion/ts/rec.ts::isEven",
+      "to": "fixtures/recursion/ts/rec.ts::isOdd",
+      "via": "call",
+      "count": 1
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/recursion/ts/rec.ts::isOdd",
+      "to": "fixtures/recursion/ts/rec.ts::isEven",
+      "via": "call",
+      "count": 1
+    }
+  ],
+  "entryPoints": []
+}

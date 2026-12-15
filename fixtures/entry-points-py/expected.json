@@ -1,0 +1,210 @@
+{
+  "irVersion": 1,
+  "repo": {
+    "owner": "fixtures",
+    "name": "entry-points-py",
+    "commit": "0000000000000000000000000000000000000000"
+  },
+  "files": [
+    { "path": "cli.py", "status": "analyzed", "language": "python", "lines": 8 },
+    { "path": "server.py", "status": "analyzed", "language": "python", "lines": 8 },
+    { "path": "tests/test_app.py", "status": "analyzed", "language": "python", "lines": 12 }
+  ],
+  "symbols": [
+    {
+      "id": "fixtures/entry-points-py/cli.py::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 14 },
+      "metrics": { "lines": 3, "branches": 1, "loops": 0, "maxNesting": 1 },
+      "calls": { "external": 1, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-py/cli.py::hello",
+      "kind": "function",
+      "parent": "fixtures/entry-points-py/cli.py::<module>",
+      "lines": { "start": 4, "end": 6 },
+      "metrics": { "lines": 3, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 1, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-py/cli.py::main",
+      "kind": "function",
+      "parent": "fixtures/entry-points-py/cli.py::<module>",
+      "lines": { "start": 9, "end": 10 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-py/server.py::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 13 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 3, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-py/server.py::index",
+      "kind": "function",
+      "parent": "fixtures/entry-points-py/server.py::<module>",
+      "lines": { "start": 6, "end": 8 },
+      "metrics": { "lines": 3, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-py/server.py::items",
+      "kind": "function",
+      "parent": "fixtures/entry-points-py/server.py::<module>",
+      "lines": { "start": 11, "end": 13 },
+      "metrics": { "lines": 3, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-py/tests/test_app.py::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 20 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-py/tests/test_app.py::AppTest",
+      "kind": "class",
+      "parent": "fixtures/entry-points-py/tests/test_app.py::<module>",
+      "lines": { "start": 10, "end": 15 },
+      "metrics": { "lines": 1, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 1, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-py/tests/test_app.py::AppTest/helper",
+      "kind": "method",
+      "parent": "fixtures/entry-points-py/tests/test_app.py::AppTest",
+      "lines": { "start": 14, "end": 15 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-py/tests/test_app.py::AppTest/test_items",
+      "kind": "method",
+      "parent": "fixtures/entry-points-py/tests/test_app.py::AppTest",
+      "lines": { "start": 11, "end": 12 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 1, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-py/tests/test_app.py::TestPlain",
+      "kind": "class",
+      "parent": "fixtures/entry-points-py/tests/test_app.py::<module>",
+      "lines": { "start": 18, "end": 20 },
+      "metrics": { "lines": 1, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 1, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-py/tests/test_app.py::TestPlain/test_ok",
+      "kind": "method",
+      "parent": "fixtures/entry-points-py/tests/test_app.py::TestPlain",
+      "lines": { "start": 19, "end": 20 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    },
+    {
+      "id": "fixtures/entry-points-py/tests/test_app.py::test_index",
+      "kind": "function",
+      "parent": "fixtures/entry-points-py/tests/test_app.py::<module>",
+      "lines": { "start": 6, "end": 7 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": false }
+    }
+  ],
+  "calls": [
+    {
+      "kind": "resolved",
+      "from": "fixtures/entry-points-py/cli.py::<module>",
+      "to": "fixtures/entry-points-py/cli.py::main",
+      "via": "call",
+      "count": 1
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/entry-points-py/cli.py::main",
+      "to": "fixtures/entry-points-py/cli.py::hello",
+      "via": "call",
+      "count": 1
+    },
+    {
+      "kind": "resolved",
+      "from": "fixtures/entry-points-py/tests/test_app.py::test_index",
+      "to": "fixtures/entry-points-py/server.py::index",
+      "via": "call",
+      "count": 1
+    }
+  ],
+  "entryPoints": [
+    {
+      "symbol": "fixtures/entry-points-py/cli.py::<module>",
+      "kind": "script",
+      "rule": "py-main-guard"
+    },
+    {
+      "symbol": "fixtures/entry-points-py/cli.py::hello",
+      "kind": "cli-command",
+      "rule": "py-cli-decorator"
+    },
+    {
+      "symbol": "fixtures/entry-points-py/cli.py::main",
+      "kind": "script",
+      "rule": "py-main-function"
+    },
+    {
+      "symbol": "fixtures/entry-points-py/server.py::index",
+      "kind": "route",
+      "rule": "py-route-decorator"
+    },
+    {
+      "symbol": "fixtures/entry-points-py/server.py::items",
+      "kind": "route",
+      "rule": "py-route-decorator"
+    },
+    {
+      "symbol": "fixtures/entry-points-py/tests/test_app.py::AppTest/test_items",
+      "kind": "test",
+      "rule": "py-test-method"
+    },
+    {
+      "symbol": "fixtures/entry-points-py/tests/test_app.py::TestPlain/test_ok",
+      "kind": "test",
+      "rule": "py-test-method"
+    },
+    {
+      "symbol": "fixtures/entry-points-py/tests/test_app.py::test_index",
+      "kind": "test",
+      "rule": "py-test-function"
+    }
+  ]
+}
