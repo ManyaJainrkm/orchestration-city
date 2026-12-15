@@ -17,12 +17,12 @@ Line counting: the text is split on `\n` (a trailing `\r` is dropped); a final n
 
 ## 2. Symbols
 
-| Kind       | Python                           | JS / TS                                                                        |
-| ---------- | -------------------------------- | ------------------------------------------------------------------------------ |
-| `module`   | the file                         | the file                                                                       |
-| `class`    | `class`                          | `class` declarations and class expressions                                     |
-| `method`   | a `def` directly in a class body | a method or a function-valued field directly in a class body                   |
-| `function` | every other `def`, and `lambda`  | function declarations and expressions, arrow functions, object-literal methods |
+| Kind       | Python                                      | JS / TS                                                                        |
+| ---------- | ------------------------------------------- | ------------------------------------------------------------------------------ |
+| `module`   | the file                                    | the file                                                                       |
+| `class`    | `class`                                     | `class` declarations and class expressions                                     |
+| `method`   | a function defined directly in a class body | a method or a function-valued field directly in a class body                   |
+| `function` | every other `def`, and `lambda`             | function declarations and expressions, arrow functions, object-literal methods |
 
 TS signatures without a body (overloads, abstract methods, interfaces) are not symbols.
 
@@ -72,9 +72,9 @@ The callee is resolved as follows.
 
 1. `self.m` / `this.m` inside a class (directly, or in a nested function in Python, or an arrow in JS): the class's own method `m` gives a `resolved` edge.
 2. `obj` is an in-repo module (`import pkg.mod as mod`, `import * as ns from "./x"`): its top-level `m` gives a `resolved` edge, otherwise `unresolvable`.
-3. `obj` is an import from outside the repo: `external`.
+3. The leftmost name of `obj` is an import from outside the repo, or a built-in or global such as `console` or `Math`: `external`.
 4. `obj` is an in-repo class: its method `m` gives a `resolved` edge.
-5. Otherwise, by name: if the repo has methods named `m`, an `inferred` edge lists all of them as candidates. If it has none, the call is `external`.
+5. Otherwise, by name: if the repo has methods named `m` in the same language (Python, or the JS / TS family), an `inferred` edge lists all of them as candidates. If it has none, the call is `external`.
 
 **Anything else:** a subscript (`handlers[k]()`), the result of a call (`getattr(o, n)()`, `f()()`), or a dynamic `import(...)` is `unresolvable`. An immediately invoked function `(() => ...)()` is a `resolved` edge to that function. `super(...)` is `external`.
 
