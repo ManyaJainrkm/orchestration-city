@@ -6,6 +6,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@orchestration-city/schema": "workspace:*"
+    "@orchestration-city/schema": "workspace:*",
+    "web-tree-sitter": "0.27.2"
   }
 }

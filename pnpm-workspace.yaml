@@ -2,3 +2,7 @@ packages:
   - "packages/*"
 allowBuilds:
   esbuild: true
+  # Grammar packages ship native bindings we never use; only their .wasm files are loaded.
+  tree-sitter-javascript: false
+  tree-sitter-python: false
+  tree-sitter-typescript: false
