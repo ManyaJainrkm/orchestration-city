@@ -104,7 +104,7 @@ Every real choice: what was picked, the alternatives, and why. Newest decisions 
 - **Alternatives:** name the upstream template repo and commit, and mark symbols whose structure fingerprint matches it (less manual, but more code, network access and a rule that is harder to explain); or leave template code credited to the owner (Evidence Mode would list template tools as the owner's work).
 - **Why:** blame records who committed a line, not who wrote it. A short, reviewed list is explicit, explainable in an interview, and cheap. The IR keeps the measured blame share and the template flag side by side, so neither hides the other.
 
-## D20. Codebase IR, version 1 (proposed, Dec 15; owner reviews line by line)
+## D20. Codebase IR, version 1 (decided, Dec 15; reviewed by the owner)
 
 - **Shape:** `packages/schema/src/ir.ts`. One IR per repo per commit: `files` (each analyzed, failed with a reason, or skipped with a reason), `symbols` (module, class, function, method), `calls` (edges), `entryPoints`.
 - **No source text, by construction:** every string is a repo path, a stable ID, an enum value or a hash. All objects are strict, so an extra field (for example a code snippet) fails validation. Qualnames are checked against a pattern that admits only names, key paths, `<anon:k>`, `<module>` and `#n`.
@@ -118,13 +118,13 @@ Every real choice: what was picked, the alternatives, and why. Newest decisions 
 - **Alternatives:** a looser schema with optional fields, filled in as the analyzer grows; a float `ownerShare`; per-symbol edge lists.
 - **Why:** the compiler and Evidence Mode trust the IR completely, so every check that can live in the schema does, and the schema stays the single place a reviewer reads to know what the analyzer promises.
 
-## D21. Names for functions that have no name of their own (proposed, Dec 15)
+## D21. Names for functions that have no name of their own (decided, Dec 15)
 
 - **Rule (extends D18):** a function or arrow assigned to a variable, field or object key takes that name. Inside object literals the keys are joined with `.` up to the nearest variable or scope, passing through wrapping calls, so the `execute` of `tools: { getWeather: tool({ execute }) }` in `const result = streamText({...})` is `result.tools.getWeather.execute`. A key that is not a plain identifier, and any function passed directly as an argument (`arr.map(x => ...)`, `it("...", () => ...)`), is `<anon:k>`.
 - **Alternatives:** use only declared names and make everything else `<anon:k>`.
 - **Why:** with ordinals only, the seven tool functions in `cf_ai_deploycoach` would be `<anon:1>` to `<anon:7>`, and adding one tool in the middle would renumber, and so re-motif, every later one. Key paths are stable under insertion and readable in Evidence Mode. Test titles are string literals, so they never become names (no source text).
 
-## D22. A file with any syntax error is recorded as failed (proposed, Dec 15)
+## D22. A file with any syntax error is recorded as failed (decided, Dec 15)
 
 - **Rule:** if the parse tree holds any ERROR or MISSING node, the file is `failed` with reason `syntax-error` and contributes no symbols. The run continues.
 - **Alternatives:** keep the symbols the error-tolerant parser still recovered and record an error count.
