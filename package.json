@@ -10,13 +10,15 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/player/tsconfig.json --noEmit",
     "test": "vitest run",
     "check:browser": "tsx scripts/check-browser-safe.ts",
     "audit:repos": "tsx scripts/audit.ts",
     "analyze:repos": "tsx scripts/analyze.ts",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm check:browser && pnpm test",
-    "compile:repos": "tsx scripts/compile.ts"
+    "compile:repos": "tsx scripts/compile.ts",
+    "player": "tsx scripts/serve-player.ts",
+    "render:clips": "tsx scripts/render.ts --clips"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -33,6 +35,7 @@
     "@orchestration-city/schema": "workspace:*",
     "@orchestration-city/analyzer": "workspace:*",
     "@orchestration-city/pipeline": "workspace:*",
-    "@orchestration-city/compiler": "workspace:*"
+    "@orchestration-city/compiler": "workspace:*",
+    "@orchestration-city/player": "workspace:*"
   }
 }

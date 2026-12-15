@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Orchestration City: score player</title>
+    <style>
+      body {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        max-width: 46rem;
+        margin: 2rem auto;
+        padding: 0 1rem;
+        color: #2a1d2e;
+        background: #fbf3ea;
+      }
+      button,
+      select {
+        font: inherit;
+        padding: 0.3rem 0.7rem;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 0.9rem;
+      }
+      td,
+      th {
+        text-align: left;
+        padding: 0.2rem 0.4rem;
+        border-bottom: 1px solid #e6d5c3;
+      }
+      tr.now {
+        background: #f3c98b;
+      }
+      #status {
+        min-height: 1.5em;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Score player</h1>
+    <p>
+      Local development page. It plays a compiled score with the string samples, from the same
+      trigger plan the offline renderer uses. The music comes from the static structure of the code,
+      not from running it.
+    </p>
+    <p>
+      <label
+        >Repo
+        <select id="repo"></select
+      ></label>
+      <button id="play" type="button">Play</button>
+      <button id="stop" type="button">Stop</button>
+    </p>
+    <p id="status" role="status" aria-live="polite"></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Bar</th>
+          <th>Role</th>
+          <th>Reach</th>
+          <th>Symbol</th>
+          <th>Devices</th>
+        </tr>
+      </thead>
+      <tbody id="phrases"></tbody>
+    </table>
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>
