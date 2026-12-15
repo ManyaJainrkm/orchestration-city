@@ -23,6 +23,17 @@ Repo audit (needs a read-only GitHub token in `REPO_READ_TOKEN`):
 pnpm audit:repos
 ```
 
+Analysis, scores and listening (each step reads the previous step's output in `.cache/`):
+
+```bash
+pnpm analyze:repos     # IR per repo, needs REPO_READ_TOKEN
+pnpm compile:repos     # scores, needs REPO_READ_TOKEN for commit activity and CI state
+pnpm player            # local score player at http://localhost:5180/
+pnpm render:clips      # listening test clips in .cache/clips/
+```
+
+The player and the clips need the string samples in `.cache/samples/` (see Credits). They are not committed.
+
 ## Limitations
 
 To be written.
@@ -30,5 +41,9 @@ To be written.
 ## Decisions
 
 See [DECISIONS.md](DECISIONS.md). Project rules: [docs/ENGINEERING_RULES.md](docs/ENGINEERING_RULES.md).
+
+## Credits
+
+String samples: VS Chamber Orchestra: Community Edition (VSCO 2 CE) by Versilian Studios / Sam Gossner, with Ivy Audio / Simon Dalzell, released under CC0 1.0. Source: [github.com/sgossner/VSCO-2-CE](https://github.com/sgossner/VSCO-2-CE); homepage: [versilian-studios.com/vsco-community](https://versilian-studios.com/vsco-community/). The license asks for nothing; the credit is given because the authors ask for it.
 
 ## AI Disclosure

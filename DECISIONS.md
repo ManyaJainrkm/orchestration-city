@@ -173,3 +173,15 @@ Every real choice: what was picked, the alternatives, and why. Newest decisions 
 - **Rule:** the bass plays the hall's fixed chord progression (root of each bar's chord) under every section. It is not attributed to any file, and the UI says so.
 - **Alternatives:** derive the bass from code too.
 - **Why:** risk R2 (the music sounds random). A steady harmonic floor makes code-derived lines sound like music, and the listening test compares real and control clips over the same continuo, so it cannot help the real clip win.
+
+## D30. One trigger plan for the browser and the offline renderer (decided, Dec 15)
+
+- **Rule:** `packages/player` turns a score into sample triggers (time, hold, release, sample, playback rate, gain) from the library's own SFZ mappings. The development player page schedules those triggers with Web Audio, and `scripts/render.ts` mixes the same triggers into WAV for the listening clips. Short viola notes (the ostinato) use the spiccato samples. Each real and control clip pair shares one gain, so loudness cannot give the real clip away.
+- **Alternatives:** Tone.js samplers in the page and a separate offline mixer; Tone.js offline rendering in a headless browser.
+- **Why:** two renderers that choose samples differently would make the listening test judge a different sound than the site plays. With one plan they differ only in resampling details. Tone.js comes with the hall (Days 8 to 9), where its shared transport drives the visuals (PLAN 4.8); the plan feeds it unchanged.
+
+## D31. Control clips shuffle pitch order within each voice (decided, Dec 15)
+
+- **Rule:** the control clip keeps every note's voice, start, length, velocity and player, and the continuo unchanged. Within each voice, the pitches of the code-derived notes are shuffled with a fixed seed; unison doublings move together. Clips are the first 16 bars (32 s) of three repos.
+- **Alternatives:** draw new random pitches from E minor within each voice's range.
+- **Why:** PLAN 6.2 requires the control to match everything except intent. A shuffle keeps the exact pitch distribution and register of each voice, so the only difference left is the order the compiler chose.
