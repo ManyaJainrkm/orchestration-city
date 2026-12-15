@@ -58,7 +58,7 @@
           "ownership": "own",
           "included": false,
           "ciWorkflows": [],
-          "note": "Candidate: included only if the audit finds meaningful JavaScript. Its Pages deploy is not CI."
+          "note": "Left out of the hall (D17): git blame credits none of its analyzable lines to the owner. Its Pages deploy is not CI."
         }
       ]
     }

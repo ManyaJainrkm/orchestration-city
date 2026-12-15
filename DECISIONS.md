@@ -67,9 +67,9 @@ Every real choice: what was picked, the alternatives, and why. Newest decisions 
 - **Alternatives:** a naming scan script in the repo, run in CI.
 - **Why:** a tracked scanner would have to contain, or trivially encode, the very words the rule bans. Local `pre-commit`, `commit-msg` and `pre-push` hooks block bad commits before they exist, and a local full-history scan runs before the first push and on Day 10.
 
-## D14. Which workflows count as CI (proposed, Dec 14)
+## D14. Which workflows count as CI (decided, Dec 15)
 
-- **Proposal:** only test workflows: `tests.yml` in `f1-t/agentic-ai` and `saksh12/firsthour`, and the new CI workflows for the owner's three repos once merged. Deploy workflows (for example `setu`'s Pages deploy) do not count. Until a repo's CI workflow is merged, it shows "No CI configured".
+- **Rule:** only test workflows: `tests.yml` in `f1-t/agentic-ai` and `saksh12/firsthour`, and the new CI workflows for the owner's three repos once merged. Deploy workflows (for example `setu`'s Pages deploy) do not count. Until a repo's CI workflow is merged, it shows "No CI configured".
 - **Alternatives:** every workflow on the default branch.
 - **Why:** "CI health" should mean tests and lint passing. A deploy failing for an account reason is not CI health, and a deleted deploy workflow (as in `venn-connections`) would otherwise show as failing forever.
 
@@ -79,15 +79,15 @@ Every real choice: what was picked, the alternatives, and why. Newest decisions 
 - **Alternatives:** take the single latest run across all configured workflows.
 - **Why:** with one latest run, a failing test workflow could be hidden by a later passing lint workflow.
 
-## D16. `ciStaleAfterDays` = 30 (proposed, Dec 14)
+## D16. `ciStaleAfterDays` = 30 (decided, Dec 15)
 
 - **Alternatives:** 7, 90, or never stale.
 - **Why:** a verdict older than a month says little about the repo today, so it shows as stale/unknown, which is neutral, not failing. Configurable per city.
 
-## D17. Leave `setu` out of the hall (proposed, Dec 14)
+## D17. Leave `setu` out of the hall (decided, Dec 15)
 
 - **Finding (Day 1 audit):** `setu` has about 947 non-blank lines of JavaScript, but git blame credits 0 of its 829 lines in analyzable files to the owner's linked identity. Every JavaScript line was committed under a different author identity, an automated coding assistant.
-- **Proposal:** keep `setu` as a candidate (`included: false`) and leave it out of the hall.
+- **Rule:** keep `setu` as a candidate (`included: false`) and leave it out of the hall.
 - **Alternatives:** include it, which under the attribution rules means every file plays as accompaniment and Evidence Mode lists nothing for it.
 - **Why:** a repo in the city should carry evidence the owner can defend line by line. An own repo with no owner-attributed code helps neither the music nor the recruiter view.
 
