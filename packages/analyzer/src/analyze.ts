@@ -250,11 +250,17 @@ function applyTemplate(
     const [path = "", qualname = ""] = ref.split("::");
     const sym = sources.get(path)?.symbols.find((s) => s.qualname === qualname);
     if (!sym) missing.push(ref);
-    else sym.template = true;
+    else markTemplate(sym);
   }
   if (missing.length > 0) {
     throw new Error(`template entries match nothing in the analyzed repo: ${missing.join(", ")}`);
   }
+}
+
+/** A listed symbol and its anonymous descendants, down to the next named symbol (D19). */
+function markTemplate(sym: Sym): void {
+  sym.template = true;
+  for (const child of sym.children) if (child.base === null) markTemplate(child);
 }
 
 function toCodeSymbol(s: Sym): CodeSymbol {

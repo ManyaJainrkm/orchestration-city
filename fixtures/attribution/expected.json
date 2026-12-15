@@ -7,7 +7,8 @@
   },
   "files": [
     { "path": "lib.py", "status": "analyzed", "language": "python", "lines": 15 },
-    { "path": "starter.ts", "status": "analyzed", "language": "typescript", "lines": 3 }
+    { "path": "starter.ts", "status": "analyzed", "language": "typescript", "lines": 3 },
+    { "path": "tools.ts", "status": "analyzed", "language": "typescript", "lines": 4 }
   ],
   "symbols": [
     {
@@ -89,8 +90,56 @@
       "calls": { "external": 0, "unresolvable": 0 },
       "fingerprint": null,
       "authorship": { "ownerLines": 3, "template": true }
+    },
+    {
+      "id": "fixtures/attribution/tools.ts::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 4 },
+      "metrics": { "lines": 0, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 0, "template": false }
+    },
+    {
+      "id": "fixtures/attribution/tools.ts::setup",
+      "kind": "function",
+      "parent": "fixtures/attribution/tools.ts::<module>",
+      "lines": { "start": 1, "end": 4 },
+      "metrics": { "lines": 2, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 1, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 2, "template": true }
+    },
+    {
+      "id": "fixtures/attribution/tools.ts::setup/<anon:1>",
+      "kind": "function",
+      "parent": "fixtures/attribution/tools.ts::setup",
+      "lines": { "start": 3, "end": 3 },
+      "metrics": { "lines": 1, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 1, "template": true }
+    },
+    {
+      "id": "fixtures/attribution/tools.ts::setup/run",
+      "kind": "function",
+      "parent": "fixtures/attribution/tools.ts::setup",
+      "lines": { "start": 2, "end": 2 },
+      "metrics": { "lines": 1, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 1, "template": false }
     }
   ],
-  "calls": [],
+  "calls": [
+    {
+      "kind": "resolved",
+      "from": "fixtures/attribution/tools.ts::setup/<anon:1>",
+      "to": "fixtures/attribution/tools.ts::setup/run",
+      "via": "call",
+      "count": 1
+    }
+  ],
   "entryPoints": []
 }

@@ -115,7 +115,7 @@ Functions and methods with at least 4 own non-blank lines get a fingerprint: a 6
 
 ## 8. Attribution and template code
 
-The pipeline runs `git blame -w -M -C` at the analyzed commit and tells the analyzer which lines of each file are the owner's (D10). A symbol's `ownerLines` counts its owned non-blank lines that blame credits to the owner. Symbols in a file listed in `template.paths`, and symbols listed in `template.symbols`, have `template: true` (D19). A template entry that matches nothing stops the run.
+The pipeline runs `git blame -w -M -C` at the analyzed commit and tells the analyzer which lines of each file are the owner's (D10). A symbol's `ownerLines` counts its owned non-blank lines that blame credits to the owner. Symbols in a file listed in `template.paths`, and symbols listed in `template.symbols` together with their anonymous descendants (down to the next named symbol), have `template: true` (D19). A template entry that matches nothing stops the run.
 
 ## 9. Known limits, stated plainly
 
