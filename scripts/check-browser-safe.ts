@@ -4,7 +4,11 @@
  */
 import { build } from "esbuild";
 
-const BROWSER_SAFE = ["packages/schema/src/index.ts", "packages/analyzer/src/index.ts"];
+const BROWSER_SAFE = [
+  "packages/schema/src/index.ts",
+  "packages/analyzer/src/index.ts",
+  "packages/compiler/src/index.ts",
+];
 
 let failed = false;
 for (const entry of BROWSER_SAFE) {

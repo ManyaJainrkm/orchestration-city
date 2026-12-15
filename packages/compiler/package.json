@@ -1,0 +1,14 @@
+{
+  "name": "@orchestration-city/compiler",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@orchestration-city/schema": "workspace:*"
+  },
+  "devDependencies": {
+    "fast-check": "4.11.0"
+  }
+}
