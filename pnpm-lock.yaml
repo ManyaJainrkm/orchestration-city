@@ -175,6 +175,9 @@ importers:
       '@orchestration-city/pipeline':
         specifier: workspace:*
         version: link:packages/pipeline
+      '@orchestration-city/player':
+        specifier: workspace:*
+        version: link:packages/player
       '@orchestration-city/schema':
         specifier: workspace:*
         version: link:packages/schema
@@ -246,6 +249,16 @@ importers:
       web-tree-sitter:
         specifier: 0.27.2
         version: 0.27.2
+
+  packages/player:
+    dependencies:
+      '@orchestration-city/schema':
+        specifier: workspace:*
+        version: link:../schema
+    devDependencies:
+      '@orchestration-city/compiler':
+        specifier: workspace:*
+        version: link:../compiler
 
   packages/schema:
     dependencies:
