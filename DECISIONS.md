@@ -147,3 +147,29 @@ Every real choice: what was picked, the alternatives, and why. Newest decisions 
 
 - **Rule:** `obj.m()` with no type information lists in-repo methods named `m` from the same language family only (Python, or JS / TS).
 - **Why:** the `dynamic-dispatch` fixture caught the analyzer listing TS methods as candidates for a Python call, which can never happen at run time.
+
+## D26. Score format, version 1 (proposed, Dec 15; for the owner's line-by-line review)
+
+- **Proposal:** `packages/schema/src/score.ts`. One score per repo: `players` (continuo, files by path, back desk), `phrases` (which symbol plays when, its role, how the reading order reached it, and which structure devices shaped it) and `notes` (start, length, pitch, velocity, voice, player, phrase). Integers only. The schema checks sort order, references, notes inside their phrase, whole bars, and one honesty rule: no player is detuned unless CI is failing.
+- **Alternatives:** MIDI files; notes as positional tuples to save bytes; phrases without notes, rendered by the player.
+- **Why:** JSON the zod schema can check is what the rest of the project already trusts. Named fields are readable in review. Phrases carry symbol IDs, so Evidence Mode and the stage can say what is playing without reading notes. Notes are written out, not rendered by the player, so the determinism test covers the actual music.
+
+## D27. The compiler reads the IR plus a small daily context (proposed, Dec 15)
+
+- **Finding:** PLAN 4.5 says the compiler "reads only the IR", but its fullness and tuning layers need the 30-day commit count and the CI state, which the IR does not hold and should not hold: the IR describes one commit, and these change daily without one.
+- **Proposal:** `compile(ir, context)`, where `ScoreContext` holds the hall key, tempo, `commitsInWindow` and the CI state. Both inputs are validated; the function stays pure.
+- **Alternatives:** add activity and CI to the IR (every daily run would rewrite every IR); apply the layers in the browser player (the determinism test would no longer cover them).
+- **Why:** the score stays a pure function of declared inputs, and the IR stays a fact about code.
+
+## D28. Which code plays: reading order and an 8-period budget (proposed, Dec 15)
+
+- **Finding:** the real repos have 87 to 3,816 functions. At 2 to 4 bars each, `venn-connections` alone would play for over 20 minutes.
+- **Proposal:** a breadth-first reading order from the entry points over the call graph; the owner's reached code plays the melody in that order until 8 periods (32 bars, 64 seconds) are used. Anonymous functions fold into their named parent. Teammates', template and unreferenced code is the accompaniment. Rules: `docs/score-rules.md` section 3.
+- **Alternatives:** rank by size or fan-in; scale the length with the repo; play every function faster.
+- **Why:** starting from entry points plays what a reader of the code would read first, and the rule is one sentence in an interview. The cost, stated plainly: most code in a large repo does not play, so Evidence Mode lists exactly what did.
+
+## D29. A continuo that does not come from code (proposed, Dec 15)
+
+- **Proposal:** the bass plays the hall's fixed chord progression (root of each bar's chord) under every section. It is not attributed to any file, and the UI says so.
+- **Alternatives:** derive the bass from code too.
+- **Why:** risk R2 (the music sounds random). A steady harmonic floor makes code-derived lines sound like music, and the listening test compares real and control clips over the same continuo, so it cannot help the real clip win.
