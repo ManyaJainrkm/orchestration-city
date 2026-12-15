@@ -15,7 +15,8 @@
     "check:browser": "tsx scripts/check-browser-safe.ts",
     "audit:repos": "tsx scripts/audit.ts",
     "analyze:repos": "tsx scripts/analyze.ts",
-    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm check:browser && pnpm test"
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm check:browser && pnpm test",
+    "compile:repos": "tsx scripts/compile.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -31,6 +32,7 @@
   "dependencies": {
     "@orchestration-city/schema": "workspace:*",
     "@orchestration-city/analyzer": "workspace:*",
-    "@orchestration-city/pipeline": "workspace:*"
+    "@orchestration-city/pipeline": "workspace:*",
+    "@orchestration-city/compiler": "workspace:*"
   }
 }
