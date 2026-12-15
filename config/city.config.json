@@ -50,6 +50,26 @@
           "ownership": "own",
           "included": true,
           "ciWorkflows": [],
+          "template": {
+            "paths": [],
+            "symbols": [
+              "cf-ai-deploycoach/src/server.ts::inlineDataUrls",
+              "cf-ai-deploycoach/src/server.ts::ChatAgent",
+              "cf-ai-deploycoach/src/server.ts::ChatAgent/onStart",
+              "cf-ai-deploycoach/src/server.ts::ChatAgent/onStart/customHandler",
+              "cf-ai-deploycoach/src/server.ts::ChatAgent/addServer",
+              "cf-ai-deploycoach/src/server.ts::ChatAgent/removeServer",
+              "cf-ai-deploycoach/src/server.ts::ChatAgent/onChatMessage",
+              "cf-ai-deploycoach/src/server.ts::ChatAgent/onChatMessage/result.tools.getWeather.execute",
+              "cf-ai-deploycoach/src/server.ts::ChatAgent/onChatMessage/result.tools.calculate.needsApproval",
+              "cf-ai-deploycoach/src/server.ts::ChatAgent/onChatMessage/result.tools.calculate.execute",
+              "cf-ai-deploycoach/src/server.ts::ChatAgent/onChatMessage/result.tools.scheduleTask.execute",
+              "cf-ai-deploycoach/src/server.ts::ChatAgent/onChatMessage/result.tools.getScheduledTasks.execute",
+              "cf-ai-deploycoach/src/server.ts::ChatAgent/onChatMessage/result.tools.cancelScheduledTask.execute",
+              "cf-ai-deploycoach/src/server.ts::ChatAgent/executeTask",
+              "cf-ai-deploycoach/src/server.ts::default.fetch"
+            ]
+          },
           "note": "CI workflow .github/workflows/ci.yml proposed in pull request #1; listed in ciWorkflows once merged."
         },
         {
