@@ -63,10 +63,9 @@ describe("analyzeRepo", () => {
   });
 
   it("records a parse that runs past the time limit as failed, not the run", () => {
-    const big = Array.from(
-      { length: 5000 },
-      (_, i) => `def f${i}(x):\n    return x + ${i}\n`,
-    ).join("");
+    const big = Array.from({ length: 5000 }, (_, i) => `def f${i}(x):\n    return x + ${i}\n`).join(
+      "",
+    );
     const ir = run({ "big.py": big, "ok.py": "x = 1\n" }, { parseTimeoutMs: 0 });
     expect(ir.files.find((f) => f.path === "big.py")).toEqual({
       path: "big.py",
