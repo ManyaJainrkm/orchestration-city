@@ -19,6 +19,19 @@ export const RepoConfig = z.object({
    * Empty means "No CI configured". Deploy workflows are not listed here.
    */
   ciWorkflows: z.array(z.string().startsWith(".github/workflows/")),
+  /**
+   * Code that came from a starter template, whatever git blame says (D19).
+   * It plays as accompaniment and never appears in Evidence Mode.
+   * Every entry must match something in the analyzed repo, or the run fails.
+   */
+  template: z
+    .strictObject({
+      /** Whole files, as repo paths. */
+      paths: z.array(z.string().min(1)),
+      /** Single symbols, as "path::qualname": a stable ID without its "owner/repo/" prefix. */
+      symbols: z.array(z.string().regex(/^[^:]+::.+$/, 'expected "path::qualname"')),
+    })
+    .optional(),
   /** Why this repo is in the config, or why it is still a candidate. Shown nowhere publicly. */
   note: z.string().optional(),
 });
