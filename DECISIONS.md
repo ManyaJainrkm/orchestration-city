@@ -103,3 +103,29 @@ Every real choice: what was picked, the alternatives, and why. Newest decisions 
 - **Rule:** a repo entry in `config/city.config.json` may carry `template.paths` (whole files) and `template.symbols` (`path::qualname`, a stable ID without the `owner/repo/` prefix). Listed code plays as accompaniment and never appears in Evidence Mode. Exclusion is per symbol and is not inherited: a nested function the owner wrote inside a template function stays the owner's. The owner confirms each list. An entry that matches nothing in the analyzed repo fails the run, so a list cannot go stale silently.
 - **Alternatives:** name the upstream template repo and commit, and mark symbols whose structure fingerprint matches it (less manual, but more code, network access and a rule that is harder to explain); or leave template code credited to the owner (Evidence Mode would list template tools as the owner's work).
 - **Why:** blame records who committed a line, not who wrote it. A short, reviewed list is explicit, explainable in an interview, and cheap. The IR keeps the measured blame share and the template flag side by side, so neither hides the other.
+
+## D20. Codebase IR, version 1 (proposed, Dec 15; owner reviews line by line)
+
+- **Shape:** `packages/schema/src/ir.ts`. One IR per repo per commit: `files` (each analyzed, failed with a reason, or skipped with a reason), `symbols` (module, class, function, method), `calls` (edges), `entryPoints`.
+- **No source text, by construction:** every string is a repo path, a stable ID, an enum value or a hash. All objects are strict, so an extra field (for example a code snippet) fails validation. Qualnames are checked against a pattern that admits only names, key paths, `<anon:k>`, `<module>` and `#n`.
+- **Every non-blank line belongs to exactly one symbol,** the innermost one around it. A function's `lines` excludes functions nested in it, so nothing is counted twice; the schema checks that each file's symbol lines add up to the file's non-blank lines. Top-level code belongs to a `<module>` symbol, which is what calls `main()` from a `__main__` guard.
+- **Metrics are raw counts** (`lines`, `branches`, `loops`, `maxNesting`), only the ones the compiler uses (PLAN 4.5). The compiler decides what they mean musically.
+- **Authorship is two integers** (`ownerLines` of `lines`) plus the template flag (D19), not a float share: exact, and canonical JSON never has to print a fraction.
+- **Edges:** `resolved` (one target) or `inferred` (sorted candidate list), with `via` = `call`, `callback` (a function passed as a value) or `decorator`, and `count` = call sites. External and unresolvable calls are counts on the calling symbol, not edges.
+- **Entry points:** a fixed rule table in the schema maps each rule to its kind, so the UI can explain every entry point and the schema rejects a kind that does not match its rule.
+- **Determinism is checked, not hoped for:** arrays must be sorted by plain string order with no duplicates, and every ID an edge, entry point or parent names must exist.
+- **Left out on purpose:** timestamps, grammar hashes (they go in the manifest, so a grammar bump does not rewrite every fixture), display names and file paths on symbols (both are in the ID; `splitSymbolId` reads them), "unreferenced" (derived: no incoming edge and not an entry point).
+- **Alternatives:** a looser schema with optional fields, filled in as the analyzer grows; a float `ownerShare`; per-symbol edge lists.
+- **Why:** the compiler and Evidence Mode trust the IR completely, so every check that can live in the schema does, and the schema stays the single place a reviewer reads to know what the analyzer promises.
+
+## D21. Names for functions that have no name of their own (proposed, Dec 15)
+
+- **Rule (extends D18):** a function or arrow assigned to a variable, field or object key takes that name. Inside object literals the keys are joined with `.` up to the nearest variable or scope, passing through wrapping calls, so the `execute` of `tools: { getWeather: tool({ execute }) }` in `const result = streamText({...})` is `result.tools.getWeather.execute`. A key that is not a plain identifier, and any function passed directly as an argument (`arr.map(x => ...)`, `it("...", () => ...)`), is `<anon:k>`.
+- **Alternatives:** use only declared names and make everything else `<anon:k>`.
+- **Why:** with ordinals only, the seven tool functions in `cf_ai_deploycoach` would be `<anon:1>` to `<anon:7>`, and adding one tool in the middle would renumber, and so re-motif, every later one. Key paths are stable under insertion and readable in Evidence Mode. Test titles are string literals, so they never become names (no source text).
+
+## D22. A file with any syntax error is recorded as failed (proposed, Dec 15)
+
+- **Rule:** if the parse tree holds any ERROR or MISSING node, the file is `failed` with reason `syntax-error` and contributes no symbols. The run continues.
+- **Alternatives:** keep the symbols the error-tolerant parser still recovered and record an error count.
+- **Why:** symbols recovered around an error can have wrong ranges, wrong nesting and wrong edges, and the honesty rules prefer "unanalyzed" to wrong. Risk, stated plainly: if a grammar lags a language feature, real files fail. The Day 3 run reports failed counts per repo, and this is revisited if they are not small.
