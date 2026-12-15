@@ -12,6 +12,15 @@ export interface Repo {
   files: ReadonlyMap<string, SourceFile>;
   /** In-repo methods by "family:name", for `obj.m()` with no type information. */
   methodsByName: ReadonlyMap<string, Sym[]>;
+  /** tsconfig / jsconfig `paths` aliases, nearest config folder first. */
+  aliases: readonly Alias[];
+}
+
+/** One tsconfig's `paths`: patterns like "@/*" and their targets, relative to `base`. */
+export interface Alias {
+  dir: string;
+  base: string;
+  paths: [string, string[]][];
 }
 
 /** Where a name or expression leads. */
@@ -81,15 +90,101 @@ function pyModule(repo: Repo, fromFile: string, level: number, parts: string[]):
 
 const JS_EXTENSIONS = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"];
 
-function jsModule(repo: Repo, fromFile: string, source: string): ModuleRef | null {
-  if (!source.startsWith("./") && !source.startsWith("../")) return null;
-  const target = join(dirname(fromFile), source);
+export function isTsConfig(path: string): boolean {
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  return name === "tsconfig.json" || name === "jsconfig.json";
+}
+
+/** Reads `compilerOptions.paths` from tsconfig files (JSON with comments). `extends` is not followed. */
+export function readAliases(configs: ReadonlyMap<string, string>): Alias[] {
+  const out: Alias[] = [];
+  for (const [path, text] of configs) {
+    if (!isTsConfig(path)) continue;
+    let cfg: { compilerOptions?: { baseUrl?: unknown; paths?: unknown } };
+    try {
+      cfg = JSON.parse(stripJsonComments(text)) as typeof cfg;
+    } catch {
+      continue;
+    }
+    const paths = cfg.compilerOptions?.paths;
+    if (!paths || typeof paths !== "object") continue;
+    const dir = dirname(path);
+    const baseUrl = cfg.compilerOptions?.baseUrl;
+    const entries = Object.entries(paths).flatMap(([k, v]) =>
+      Array.isArray(v)
+        ? [[k, v.filter((t): t is string => typeof t === "string")] as [string, string[]]]
+        : [],
+    );
+    out.push({ dir, base: typeof baseUrl === "string" ? join(dir, baseUrl) : dir, paths: entries });
+  }
+  return out.sort((a, b) => b.dir.length - a.dir.length);
+}
+
+/** Drops line and block comments outside strings, and trailing commas. */
+function stripJsonComments(text: string): string {
+  let out = "";
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '"') {
+      const end = /"(?:[^"\\]|\\.)*"/y;
+      end.lastIndex = i;
+      const m = end.exec(text);
+      const str = m ? m[0] : text.slice(i);
+      out += str;
+      i += str.length - 1;
+    } else if (ch === "/" && text[i + 1] === "/") {
+      while (i < text.length && text[i] !== "\n") i++;
+      out += "\n";
+    } else if (ch === "/" && text[i + 1] === "*") {
+      const close = text.indexOf("*/", i + 2);
+      i = close < 0 ? text.length : close + 1;
+    } else out += ch;
+  }
+  return out.replace(/,(\s*[}\]])/g, "$1");
+}
+
+/** Candidate paths an alias maps a specifier to, from the nearest tsconfig above the file. */
+function aliasTargets(repo: Repo, fromFile: string, source: string): string[] | null {
+  const alias = repo.aliases.find((a) => a.dir === "" || fromFile.startsWith(`${a.dir}/`));
+  if (!alias) return null;
+  for (const [pattern, targets] of alias.paths) {
+    const star = pattern.indexOf("*");
+    let captured: string | null = null;
+    if (star < 0) captured = pattern === source ? "" : null;
+    else {
+      const [pre, post] = [pattern.slice(0, star), pattern.slice(star + 1)];
+      const ok =
+        source.startsWith(pre) &&
+        source.endsWith(post) &&
+        source.length >= pre.length + post.length;
+      captured = ok ? source.slice(pre.length, source.length - post.length) : null;
+    }
+    if (captured !== null) return targets.map((t) => join(alias.base, t.replace("*", captured)));
+  }
+  return null;
+}
+
+/** Tries a path as written, with source extensions, and as a folder index. */
+function jsFile(repo: Repo, target: string): string | undefined {
   const tries = [target, ...JS_EXTENSIONS.map((e) => target + e)];
   const js = target.match(/^(.*)\.(m|c)?jsx?$/);
   if (js?.[1]) tries.push(`${js[1]}.ts`, `${js[1]}.tsx`);
   tries.push(...JS_EXTENSIONS.map((e) => `${target}/index${e}`));
-  const path = tries.find((t) => repo.paths.has(t));
-  return path ? { family: "js", path } : null;
+  return tries.find((t) => repo.paths.has(t));
+}
+
+/** null: outside the repo. "missing": an in-repo path (relative or aliased) that does not exist. */
+function jsModule(repo: Repo, fromFile: string, source: string): ModuleRef | "missing" | null {
+  const relative = source.startsWith("./") || source.startsWith("../");
+  const targets = relative
+    ? [join(dirname(fromFile), source)]
+    : aliasTargets(repo, fromFile, source);
+  if (!targets) return null;
+  for (const t of targets) {
+    const path = jsFile(repo, t);
+    if (path) return { family: "js", path };
+  }
+  return "missing";
 }
 
 // ---------------------------------------------------------------- bindings
@@ -105,14 +200,15 @@ export function resolveBinding(
   b: Binding,
   seen = new Set<string>(),
 ): Target {
-  const ref =
-    b.kind === "py"
-      ? pyModule(repo, file.path, b.level, b.parts)
-      : jsModule(repo, file.path, b.source);
-  if (!ref) {
-    const relative = b.kind === "py" ? b.level > 0 : b.source.startsWith(".");
-    return relative ? UNRESOLVABLE : EXTERNAL; // a relative import of a missing file is still ours
+  let ref: ModuleRef | "missing" | null;
+  if (b.kind === "py") {
+    ref = pyModule(repo, file.path, b.level, b.parts);
+    if (!ref && b.level > 0) ref = "missing";
+  } else {
+    ref = jsModule(repo, file.path, b.source);
   }
+  if (ref === "missing") return UNRESOLVABLE; // an in-repo import of a file that is not there
+  if (!ref) return EXTERNAL;
   if (b.name === null) return { kind: "module", ref };
   return memberOf(repo, ref, b.name, seen);
 }
@@ -137,7 +233,7 @@ export function memberOf(
     for (const r of file.reexports) {
       if (r.as !== null && r.as !== name) continue;
       const target = jsModule(repo, file.path, r.source);
-      if (!target) continue;
+      if (!target || target === "missing") continue;
       const found = memberOf(repo, target, r.name ?? name, seen);
       if (found.kind === "symbol" || r.as !== null) return found;
     }

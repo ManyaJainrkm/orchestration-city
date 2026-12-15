@@ -129,3 +129,21 @@ Every real choice: what was picked, the alternatives, and why. Newest decisions 
 - **Rule:** if the parse tree holds any ERROR or MISSING node, the file is `failed` with reason `syntax-error` and contributes no symbols. The run continues.
 - **Alternatives:** keep the symbols the error-tolerant parser still recovered and record an error count.
 - **Why:** symbols recovered around an error can have wrong ranges, wrong nesting and wrong edges, and the honesty rules prefer "unanalyzed" to wrong. Risk, stated plainly: if a grammar lags a language feature, real files fail. The Day 3 run reports failed counts per repo, and this is revisited if they are not small.
+
+## D23. Fixture fingerprints are written as tokens (decided, Dec 15)
+
+- **Rule:** expected IR files write each fingerprint as a token such as `"@dup"`. The fixture gate requires equal tokens to get equal hashes and different tokens to get different hashes, then compares the whole IR exactly.
+- **Alternatives:** write the 16-digit hashes into the expected files.
+- **Why:** which functions are duplicates is a hand-checkable fact; a hash value is not, and copying it from the analyzer's own output would make the test check the analyzer against itself.
+
+## D24. tsconfig path aliases are resolved (decided, Dec 15)
+
+- **Finding:** the first real run treated `@/...` imports in `venn-connections` (81 of them) as outside the repo, so most of its call graph was missing: 96 resolved edges.
+- **Rule:** a specifier matching `compilerOptions.paths` in the nearest `tsconfig.json` or `jsconfig.json` above the importing file is mapped through it. `extends` is not followed. An in-repo import of a missing file is `unresolvable`, not `external`. Pinned by the `ts-path-aliases` fixture.
+- **Alternatives:** leave aliases as a known limit.
+- **Why:** aliases are the normal way modern TS apps import their own code; ignoring them misreports the owner's own repos. With aliases, `venn-connections` has 280 resolved edges.
+
+## D25. Name-based candidates stay within one language (decided, Dec 15)
+
+- **Rule:** `obj.m()` with no type information lists in-repo methods named `m` from the same language family only (Python, or JS / TS).
+- **Why:** the `dynamic-dispatch` fixture caught the analyzer listing TS methods as candidates for a Python call, which can never happen at run time.

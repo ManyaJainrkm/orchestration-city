@@ -1,0 +1,65 @@
+{
+  "irVersion": 1,
+  "repo": {
+    "owner": "fixtures",
+    "name": "ts-path-aliases",
+    "commit": "0000000000000000000000000000000000000000"
+  },
+  "files": [
+    { "path": "src/app.ts", "status": "analyzed", "language": "typescript", "lines": 8 },
+    { "path": "src/lib/util.ts", "status": "analyzed", "language": "typescript", "lines": 3 },
+    { "path": "tsconfig.json", "status": "skipped", "reason": "unsupported-language" }
+  ],
+  "symbols": [
+    {
+      "id": "fixtures/ts-path-aliases/src/app.ts::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 9 },
+      "metrics": { "lines": 3, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    },
+    {
+      "id": "fixtures/ts-path-aliases/src/app.ts::title",
+      "kind": "function",
+      "parent": "fixtures/ts-path-aliases/src/app.ts::<module>",
+      "lines": { "start": 5, "end": 9 },
+      "metrics": { "lines": 5, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 1, "unresolvable": 1 },
+      "fingerprint": "@title",
+      "authorship": { "ownerLines": 5, "template": false }
+    },
+    {
+      "id": "fixtures/ts-path-aliases/src/lib/util.ts::<module>",
+      "kind": "module",
+      "parent": null,
+      "lines": { "start": 1, "end": 3 },
+      "metrics": { "lines": 0, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 0, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 0, "template": false }
+    },
+    {
+      "id": "fixtures/ts-path-aliases/src/lib/util.ts::slugify",
+      "kind": "function",
+      "parent": "fixtures/ts-path-aliases/src/lib/util.ts::<module>",
+      "lines": { "start": 1, "end": 3 },
+      "metrics": { "lines": 3, "branches": 0, "loops": 0, "maxNesting": 0 },
+      "calls": { "external": 1, "unresolvable": 0 },
+      "fingerprint": null,
+      "authorship": { "ownerLines": 3, "template": false }
+    }
+  ],
+  "calls": [
+    {
+      "kind": "resolved",
+      "from": "fixtures/ts-path-aliases/src/app.ts::title",
+      "to": "fixtures/ts-path-aliases/src/lib/util.ts::slugify",
+      "via": "call",
+      "count": 1
+    }
+  ],
+  "entryPoints": []
+}

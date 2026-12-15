@@ -14,7 +14,7 @@ import { findEntryPoints, isEntryConfig } from "./entries.ts";
 import { classifyContent, classifyPath } from "./filter.ts";
 import { fingerprintOf } from "./fingerprint.ts";
 import type { Parsers } from "./parsers.ts";
-import type { Repo } from "./resolve.ts";
+import { isTsConfig, readAliases, type Repo } from "./resolve.ts";
 import { collectBindings } from "./scopes.ts";
 import { collectSymbols, type SourceFile, type Sym } from "./symbols.ts";
 import { familyOf } from "./syntax.ts";
@@ -44,7 +44,7 @@ const DEFAULT_PARSE_TIMEOUT_MS = 5000;
 /** Whether the analyzer needs this file's bytes. Everything else is listed by path and size. */
 export function needsContent(path: string, size: number, maxFileBytes?: number): boolean {
   const opts = maxFileBytes === undefined ? {} : { maxFileBytes };
-  return classifyPath(path, size, opts).analyze || isEntryConfig(path);
+  return classifyPath(path, size, opts).analyze || isEntryConfig(path) || isTsConfig(path);
 }
 
 export function analyzeRepo(input: AnalyzeInput): CodebaseIR {
@@ -63,7 +63,7 @@ export function analyzeRepo(input: AnalyzeInput): CodebaseIR {
   try {
     // 1. Files: skip, fail or parse each one (section 1).
     for (const f of files) {
-      if (isEntryConfig(f.path) && f.bytes) {
+      if ((isEntryConfig(f.path) || isTsConfig(f.path)) && f.bytes) {
         try {
           configs.set(f.path, decoder.decode(f.bytes));
         } catch {
@@ -133,7 +133,12 @@ export function analyzeRepo(input: AnalyzeInput): CodebaseIR {
         methodsByName.set(key, [...(methodsByName.get(key) ?? []), s]);
       }
     }
-    const repo: Repo = { paths: new Set(files.map((f) => f.path)), files: sources, methodsByName };
+    const repo: Repo = {
+      paths: new Set(files.map((f) => f.path)),
+      files: sources,
+      methodsByName,
+      aliases: readAliases(configs),
+    };
     const calls = new Map<string, CallEdge>();
     const addEdge = (edge: CallEdge) => {
       const key = edgeKey(edge);

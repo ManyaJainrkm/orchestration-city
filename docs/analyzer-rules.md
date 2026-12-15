@@ -78,7 +78,7 @@ The callee is resolved as follows.
 
 **Anything else:** a subscript (`handlers[k]()`), the result of a call (`getattr(o, n)()`, `f()()`), or a dynamic `import(...)` is `unresolvable`. An immediately invoked function `(() => ...)()` is a `resolved` edge to that function. `super(...)` is `external`.
 
-**Imports.** Python relative imports resolve from the importing file's folder. Absolute ones are tried from each folder above the importing file, nearest first, as `a/b.py` or `a/b/__init__.py`. JS / TS relative specifiers are tried as written, then with `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, then as a folder `index`; a `.js` specifier also matches the `.ts` or `.tsx` file of the same name. Other specifiers are outside the repo. A default import binds the module's `default` symbol, or the symbol named in `export default name`.
+**Imports.** Python relative imports resolve from the importing file's folder. Absolute ones are tried from each folder above the importing file, nearest first, as `a/b.py` or `a/b/__init__.py`. JS / TS relative specifiers are tried as written, then with `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, then as a folder `index`; a `.js` specifier also matches the `.ts` or `.tsx` file of the same name. A specifier that matches a `compilerOptions.paths` pattern (such as `@/*`) in the nearest `tsconfig.json` or `jsconfig.json` above the importing file is mapped through it and tried the same way; `extends` is not followed. Other specifiers are outside the repo. An in-repo import (relative or aliased) of a file that does not exist is `unresolvable`. A default import binds the module's `default` symbol, or the symbol named in `export default name`.
 
 **Callbacks.** A name passed as a value is an edge with `via: "callback"` if it resolves to an in-repo symbol under the plain-name rules (or is `self.m` / `this.m` for an own method). Values are looked for in call arguments, keyword arguments, values of an object or dict passed directly as an argument (including shorthand `{ handler }`), and JSX attribute values. Anything else passed as a value is not counted.
 
@@ -120,6 +120,6 @@ The pipeline runs `git blame -w -M -C` at the analyzed commit and tells the anal
 ## 9. Known limits, stated plainly
 
 - Names are resolved by scope and imports only, not by types. `obj.save()` with no type information lists every in-repo `save` method as a candidate.
-- CommonJS `require` bindings and path aliases (`@/x`) are treated as outside the repo.
+- CommonJS `require` bindings are treated as outside the repo, and tsconfig `extends` is not followed when reading path aliases.
 - Inherited methods called through `self` / `this` are found only by name (an `inferred` edge).
 - A function stored in a variable and called later is `unresolvable` unless the variable itself is a symbol.
