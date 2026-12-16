@@ -198,6 +198,7 @@ export const EntryKind = z.enum([
   "worker-handler",
   "durable-object",
 ]);
+export type EntryKind = z.infer<typeof EntryKind>;
 
 /** One symbol can match several rules; each match is its own entry. */
 export const EntryPoint = z

@@ -1,4 +1,9 @@
-import { splitSymbolId, type CodebaseIR, type CodeSymbol } from "@orchestration-city/schema";
+import {
+  splitSymbolId,
+  type CodebaseIR,
+  type CodeSymbol,
+  type EntryKind,
+} from "@orchestration-city/schema";
 
 /**
  * Which code plays, and in what order (docs/score-rules.md section 3).
@@ -20,6 +25,8 @@ export interface Playable {
   /** The symbol's own fingerprint (anonymous helpers are not part of it). */
   fingerprint: string | null;
   reach: Reach;
+  /** Kinds of the entry points that start a reading here, sorted. Empty unless reach is entry. */
+  entryKinds: EntryKind[];
   /** A resolved call from the symbol to itself. */
   callsItself: boolean;
   /** In a cycle of resolved calls with other playable symbols. */
@@ -50,9 +57,7 @@ export function readingOrder(ir: CodebaseIR): Playable[] {
   const symbols = new Map(ir.symbols.map((s) => [s.id, s]));
 
   // 1. Fold each anonymous function into its nearest named function or method.
-  //    One with no such ancestor (a top-level callback, such as a test block) plays itself.
-  const node = new Map<string, string>();
-  for (const s of ir.symbols) node.set(s.id, isFunction(s) ? namedAncestor(s, symbols) : s.id);
+  const node = foldedNodes(ir);
   const at = (id: string) => node.get(id) ?? id;
 
   const playable = new Map<string, Playable>();
@@ -69,6 +74,7 @@ export function readingOrder(ir: CodebaseIR): Playable[] {
       template: s.authorship.template,
       fingerprint: s.fingerprint,
       reach: "unreferenced",
+      entryKinds: [],
       callsItself: false,
       inCycle: false,
       melody: false,
@@ -110,15 +116,17 @@ export function readingOrder(ir: CodebaseIR): Playable[] {
   // 3. Entry points, by kind then ID. An entry class's methods count as entry points:
   //    the runtime calls them.
   const rank = new Map<string, number>();
-  for (const e of ir.entryPoints) {
-    const r = ENTRY_KIND_ORDER.indexOf(e.kind);
-    const id = at(e.symbol);
+  const kinds = new Map<string, Set<EntryKind>>();
+  const mark = (id: string, kind: EntryKind) => {
+    const r = ENTRY_KIND_ORDER.indexOf(kind);
     rank.set(id, Math.min(rank.get(id) ?? r, r));
+    kinds.set(id, (kinds.get(id) ?? new Set<EntryKind>()).add(kind));
+  };
+  for (const e of ir.entryPoints) {
+    mark(at(e.symbol), e.kind);
     if (symbols.get(e.symbol)?.kind === "class") {
       for (const s of ir.symbols) {
-        if (s.parent === e.symbol && s.kind === "method" && playable.has(s.id)) {
-          rank.set(s.id, Math.min(rank.get(s.id) ?? r, r));
-        }
+        if (s.parent === e.symbol && s.kind === "method" && playable.has(s.id)) mark(s.id, e.kind);
       }
     }
   }
@@ -134,6 +142,7 @@ export function readingOrder(ir: CodebaseIR): Playable[] {
     const p = playable.get(id);
     if (p === undefined) return;
     p.reach = rank.has(id) ? "entry" : reach;
+    p.entryKinds = [...(kinds.get(id) ?? [])].sort(byId);
     order.push(p);
   };
   const walk = (start: string, reach: Reach) => {
@@ -171,6 +180,18 @@ export function readingOrder(ir: CodebaseIR): Playable[] {
     p.melody = 2 * p.ownerLines > p.lines && !p.template && p.reach !== "unreferenced";
   }
   return order;
+}
+
+/**
+ * Every symbol's node in the reading: an anonymous function maps to its nearest named
+ * function or method; everything else, and an anonymous function with no such ancestor
+ * (a top-level callback, such as a test block), maps to itself.
+ */
+export function foldedNodes(ir: CodebaseIR): Map<string, string> {
+  const symbols = new Map(ir.symbols.map((s) => [s.id, s]));
+  const node = new Map<string, string>();
+  for (const s of ir.symbols) node.set(s.id, isFunction(s) ? namedAncestor(s, symbols) : s.id);
+  return node;
 }
 
 function namedAncestor(s: CodeSymbol, symbols: Map<string, CodeSymbol>): string {
