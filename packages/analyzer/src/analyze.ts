@@ -242,9 +242,12 @@ function applyTemplate(
   if (!template) return;
   const missing: string[] = [];
   for (const path of template.paths) {
-    const file = sources.get(path);
-    if (!file) missing.push(path);
-    else file.symbols.forEach((s) => (s.template = true));
+    // A path ending in "/" is a folder: every analyzed file under it.
+    const files = path.endsWith("/")
+      ? [...sources].filter(([p]) => p.startsWith(path)).map(([, f]) => f)
+      : [sources.get(path)].filter((f) => f !== undefined);
+    if (files.length === 0) missing.push(path);
+    for (const file of files) file.symbols.forEach((s) => (s.template = true));
   }
   for (const ref of template.symbols) {
     const [path = "", qualname = ""] = ref.split("::");

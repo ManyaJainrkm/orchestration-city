@@ -26,7 +26,7 @@ export const RepoConfig = z.object({
    */
   template: z
     .strictObject({
-      /** Whole files, as repo paths. */
+      /** Whole files, as repo paths. A path ending in "/" is a folder: every file under it. */
       paths: z.array(z.string().min(1)),
       /** Single symbols, as "path::qualname": a stable ID without its "owner/repo/" prefix. */
       symbols: z.array(z.string().regex(/^[^:]+::.+$/, 'expected "path::qualname"')),

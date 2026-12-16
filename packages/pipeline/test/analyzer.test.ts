@@ -53,6 +53,29 @@ describe("analyzeRepo", () => {
     );
   });
 
+  it("marks every file under a template folder, and only those (D19)", () => {
+    const ir = run(
+      {
+        "ui/button.py": "def button():\n    return 1\n",
+        "ui/deep/card.py": "def card():\n    return 2\n",
+        "uix.py": "def mine():\n    return 3\n",
+      },
+      { template: { paths: ["ui/"], symbols: [] } },
+    );
+    const flagged = ir.symbols
+      .filter((s) => s.authorship.template)
+      .map((s) => s.id.split("/").slice(2).join("/"));
+    expect(flagged).toEqual([
+      "ui/button.py::<module>",
+      "ui/button.py::button",
+      "ui/deep/card.py::<module>",
+      "ui/deep/card.py::card",
+    ]);
+    expect(() => run({ "a.py": "x = 1\n" }, { template: { paths: ["ui/"], symbols: [] } })).toThrow(
+      "ui/",
+    );
+  });
+
   it("fails the run when a template entry matches nothing (D19)", () => {
     expect(() =>
       run(

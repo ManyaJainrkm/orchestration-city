@@ -42,7 +42,11 @@
           "ownership": "own",
           "included": true,
           "ciWorkflows": [],
-          "note": "CI workflow .github/workflows/ci.yml proposed in pull request #1; listed in ciWorkflows once merged."
+          "note": "CI workflow .github/workflows/ci.yml proposed in pull request #1; listed in ciWorkflows once merged.",
+          "template": {
+            "paths": ["src/components/ui/"],
+            "symbols": []
+          }
         },
         {
           "owner": "ManyaJainrkm",
