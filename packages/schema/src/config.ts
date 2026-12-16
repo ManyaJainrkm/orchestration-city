@@ -32,6 +32,20 @@ export const RepoConfig = z.object({
       symbols: z.array(z.string().regex(/^[^:]+::.+$/, 'expected "path::qualname"')),
     })
     .optional(),
+  /** One paragraph in the owner's words, shown on the repo's card (docs/site-data.md). */
+  summary: z.string().min(1).max(600).optional(),
+  /**
+   * What the repo shows the owner can do, each linked to code that shows it, as "path::qualname".
+   * The build fails if a link is not the owner's evidence.
+   */
+  capabilities: z
+    .array(
+      z.strictObject({
+        title: z.string().min(1).max(120),
+        symbols: z.array(z.string().regex(/^[^:]+::.+$/, 'expected "path::qualname"')).min(1),
+      }),
+    )
+    .optional(),
   /** Why this repo is in the config, or why it is still a candidate. Shown nowhere publicly. */
   note: z.string().optional(),
 });

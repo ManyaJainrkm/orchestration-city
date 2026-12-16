@@ -38,6 +38,7 @@ export interface CiResult {
   lastVerdict?: Verdict;
   lastCompletedAt?: string;
   lastRunUrl?: string;
+  lastRunId?: number;
   /** Set when failing: when the current streak of failures began, and its length. */
   failingSince?: string;
   consecutiveFailures?: number;
@@ -92,6 +93,7 @@ function workflowState(runs: readonly WorkflowRun[], input: CiInput): CiResult {
     verdictFields.lastVerdict = PASS.has(latest.conclusion ?? "") ? "passing" : "failing";
     verdictFields.lastCompletedAt = latest.createdAt;
     verdictFields.lastRunUrl = latest.url;
+    verdictFields.lastRunId = latest.id;
   }
 
   if (newest && newest.status !== "completed") {

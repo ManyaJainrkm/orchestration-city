@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { canonicalJson, compile } from "@orchestration-city/compiler";
-import { computeCiState, parseNextLink, type WorkflowRun } from "@orchestration-city/pipeline";
+import { fetchDaily, github, scoreContext } from "@orchestration-city/pipeline";
 import {
   CityConfig,
   CodebaseIR,
@@ -42,30 +42,7 @@ if (args.in !== undefined) {
 async function compileAll(): Promise<void> {
   const token = process.env.REPO_READ_TOKEN;
   if (!token) throw new Error("REPO_READ_TOKEN is not set. Use a read-only GitHub token.");
-  const headers = {
-    Authorization: `Bearer ${token}`,
-    Accept: "application/vnd.github+json",
-    "X-GitHub-Api-Version": "2022-11-28",
-    "User-Agent": "orchestration-city-compile",
-  };
-  const get = async (url: string) => {
-    for (let attempt = 1; ; attempt++) {
-      try {
-        const res = await fetch(url, { headers });
-        if (res.ok)
-          return {
-            data: (await res.json()) as unknown,
-            next: parseNextLink(res.headers.get("link")),
-          };
-        if (res.status < 500 || attempt === 3)
-          throw new Error(`GET ${url} -> ${String(res.status)}`);
-      } catch (err) {
-        if (attempt === 3) throw err;
-      }
-      await new Promise((r) => setTimeout(r, 1000 * attempt));
-    }
-  };
-
+  const gh = github(token, "orchestration-city-compile");
   const cfg = CityConfig.parse(
     JSON.parse(readFileSync(join(ROOT, "config/city.config.json"), "utf8")),
   );
@@ -74,51 +51,12 @@ async function compileAll(): Promise<void> {
   const rows: string[] = [];
 
   const contextFor = async (repo: RepoConfig, hall: HallConfig): Promise<ScoreContext> => {
-    const base = `https://api.github.com/repos/${repo.owner}/${repo.name}`;
-    const meta = (await get(base)).data as { default_branch: string };
-    const branch = meta.default_branch;
-    let commits = 0;
-    const since = new Date(now.getTime() - cfg.activityWindowDays * 86_400_000).toISOString();
-    for (
-      let url: string | null = `${base}/commits?sha=${branch}&since=${since}&per_page=100`;
-      url;
-    ) {
-      const page = await get(url);
-      commits += (page.data as unknown[]).length;
-      url = page.next;
-    }
-    let runs: WorkflowRun[] = [];
-    let fetchOk = true;
-    try {
-      const data = (
-        await get(`${base}/actions/runs?branch=${encodeURIComponent(branch)}&per_page=100`)
-      ).data as { workflow_runs: Record<string, unknown>[] };
-      runs = data.workflow_runs.map((r) => ({
-        id: Number(r.id),
-        workflowPath: String(r.path).replace(/@.*$/, ""),
-        branch: String(r.head_branch),
-        status: String(r.status),
-        conclusion: r.conclusion === null ? null : String(r.conclusion),
-        createdAt: String(r.created_at),
-        url: String(r.html_url),
-      }));
-    } catch {
-      fetchOk = false;
-    }
-    const ci = computeCiState({
-      configured: repo.ciWorkflows,
-      runs,
-      defaultBranch: branch,
-      now: now.toISOString(),
+    const daily = await fetchDaily(gh, repo, {
+      now,
+      windowDays: cfg.activityWindowDays,
       staleAfterDays: cfg.ciStaleAfterDays,
-      fetchOk,
     });
-    return {
-      key: { tonic: hall.key.tonic, mode: "minor" },
-      bpm: hall.bpm,
-      commitsInWindow: commits,
-      ci: { state: ci.state, consecutiveFailures: ci.consecutiveFailures ?? 0 },
-    };
+    return scoreContext(hall, daily);
   };
 
   for (const hall of cfg.halls) {
