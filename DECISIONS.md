@@ -185,3 +185,9 @@ Every real choice: what was picked, the alternatives, and why. Newest decisions 
 - **Rule:** the control clip keeps every note's voice, start, length, velocity and player, and the continuo unchanged. Within each voice, the pitches of the code-derived notes are shuffled with a fixed seed; unison doublings move together. Clips are the first 16 bars (32 s) of three repos.
 - **Alternatives:** draw new random pitches from E minor within each voice's range.
 - **Why:** PLAN 6.2 requires the control to match everything except intent. A shuffle keeps the exact pitch distribution and register of each voice, so the only difference left is the order the compiler chose.
+
+## D32. Site data, version 1 (proposed, Dec 16; for the owner's review)
+
+- **Rule:** the pipeline publishes `manifest.json` and `data/<generationId>/city.json` plus one score per repo (docs/site-data.md). A repo card holds config facts, CI, activity, code totals and the owner's evidence: symbols git blame credits mostly to the owner, minus template code, each with its reach, entry kinds and call counts. Capabilities written by the owner must link to that evidence.
+- **Alternatives:** publish the full IR and filter in the browser; store ready-made GitHub links.
+- **Why:** the full IR would publish teammates' symbol names and line counts for no reason, and would be several times larger, which works against the 3 s list view. Links built from owner, name, commit and path cannot be redirected by repo content (PLAN 4.9).

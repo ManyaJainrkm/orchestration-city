@@ -1,0 +1,49 @@
+# Site data, version 1
+
+Status: draft for review, Dec 16. Schema: `packages/schema/src/site.ts`.
+
+The site is static. A daily pipeline run writes everything the browser needs, and nothing is computed from GitHub in the browser. The only server code is the embed function for job matching (PLAN 3).
+
+## Files
+
+```
+manifest.json                       written last
+data/<generationId>/city.json       every repo card, for the list view and Evidence Mode
+data/<generationId>/scores/<owner>__<name>.json   one score per repo, for the hall
+```
+
+- `generationId` is the UTC time of the run plus this repo's short commit, for example `20261216T061500Z-bfb1df7`. A new run writes a new folder, then `manifest.json`, then deploys the whole site at once. A visitor never sees a manifest pointing at half-written files.
+- `manifest.generatedAt` is the only clock time in the data. After 7 days without a new run the site shows a stale badge.
+- A repo that fails to update keeps its last good card with `stale: true`. The other repos still update.
+
+## What a repo card holds
+
+| Field                  | From                     | Notes                                                                                                      |
+| ---------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| owner, name, ownership | config                   | Display spelling. Symbol IDs use the lower-case form.                                                      |
+| commit                 | IR                       | Permalinks point at this commit, so they never drift.                                                      |
+| summary, capabilities  | config, written by Manya | null and empty until written. Each capability links to code in `evidence`, checked when the data is built. |
+| ci                     | daily context            | The five states of PLAN 4.6. The run link is built from the run id.                                        |
+| activity               | daily context            | Commits in the window, by anyone.                                                                          |
+| code                   | IR                       | Analyzed, failed and skipped files; lines; the owner's lines and template lines.                           |
+| evidence               | IR and reading order     | The owner's functions, methods and classes.                                                                |
+
+## Evidence rules
+
+- A symbol is evidence when git blame credits the owner with more than half of its non-blank lines and it is not starter-template code (D19). The share is stored in thousandths.
+- Modules (a file's top-level code) are not evidence; their functions are.
+- Teammates' code is never listed. A team repo's card shows totals for the whole repo, and evidence only for the owner's part.
+- `reach` comes from the same reading order the score uses: `entry`, `resolved`, `inferred` or `unreferenced`. The site says "unreferenced", never "dead code", and explains that a static reading cannot see every caller.
+- `callers` and `callees` count resolved call edges, once per other symbol.
+
+## What is never in the data
+
+- Source text. Objects are strict, so no extra field can carry code in.
+- Stored links. Every link is built in the browser from owner, name, commit, path and line range: `https://github.com/<owner>/<name>/blob/<commit>/<path>#L<start>-L<end>`.
+- Email addresses, or names of teammates.
+
+Repo-derived strings (paths, symbol names) are rendered as text only.
+
+## Config additions this needs (for review)
+
+`summary` (one paragraph, at most 600 characters) and `capabilities` (a title plus the symbols that show it) per repo in `config/city.config.json`, in the owner's words. The build fails if a capability links to a symbol that is not the owner's evidence, so a capability can only point at code the owner wrote.
