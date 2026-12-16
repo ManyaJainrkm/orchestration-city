@@ -30,6 +30,8 @@ pnpm analyze:repos     # IR per repo, needs REPO_READ_TOKEN
 pnpm compile:repos     # scores, needs REPO_READ_TOKEN for commit activity and CI state
 pnpm player            # local score player at http://localhost:5180/
 pnpm render:clips      # listening test clips in .cache/clips/
+pnpm build:data        # site data in .cache/site/, needs REPO_READ_TOKEN (--offline: no network, local only)
+pnpm web               # the site at http://127.0.0.1:5181/
 ```
 
 The player and the clips need the string samples in `.cache/samples/` (see Credits). They are not committed.

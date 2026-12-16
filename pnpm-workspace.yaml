@@ -1,5 +1,6 @@
 packages:
   - "packages/*"
+  - "apps/web"
 allowBuilds:
   esbuild: true
   # Grammar packages ship native bindings we never use; only their .wasm files are loaded.

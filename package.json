@@ -10,7 +10,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/player/tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/player/tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit",
     "test": "vitest run",
     "check:browser": "tsx scripts/check-browser-safe.ts",
     "audit:repos": "tsx scripts/audit.ts",
@@ -18,7 +18,10 @@
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm check:browser && pnpm test",
     "compile:repos": "tsx scripts/compile.ts",
     "player": "tsx scripts/serve-player.ts",
-    "render:clips": "tsx scripts/render.ts --clips"
+    "render:clips": "tsx scripts/render.ts --clips",
+    "build:data": "tsx scripts/build-site.ts",
+    "web": "pnpm --filter @orchestration-city/web dev",
+    "build:web": "pnpm --filter @orchestration-city/web build"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
