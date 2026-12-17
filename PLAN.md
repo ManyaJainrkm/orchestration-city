@@ -294,7 +294,7 @@ I can measure the laptop and an emulated phone profile. Real phone numbers need 
 | Real landmarks in the skyline: yes or no (the design doc says no) | Day 8 |
 | Visitor cities: when | Answered Dec 14: after Dec 24, first post-launch feature, before La Diva. Analyzer and compiler stay browser-safe from Day 2 (section 10) |
 | Order after Dec 24 of stroll mode and repo concert halls (section 11) against visitor cities (10) and La Diva (9) | Before post-launch work starts |
-| Repo concert halls: keep the domed hall as the themed concert and give each repo building its own concert, or one of the two (11.8) | Before 11.2 |
+| Repo concert halls: keep the domed hall as the themed concert and give each repo building its own concert, or one of the two (11.8) | Answered Dec 17: both |
 | Module rule and instrument families: the rule that groups files into sections and maps sections to instruments (11.4), reviewed line by line like the compiler | Before 11.4 is built |
 | GitHub's logo on buildings and signs, as in the storyboards (11.8) | Before 11.6 |
 
@@ -433,7 +433,7 @@ The beat comes from the score's tempo on the shared transport. A cue to a sectio
 The repo-level tuning layer stays as it is: detuned only while CI is failing (D26). Making a single section dissonant needs a failing check tied to a module, which the daily data cannot do, so it is not built. No CI and stale data each get their own explicit, neutral display (brief 13).
 
 ### 11.8 Not adopted as written, and why
-- **Which hall a building opens.** PLAN 4.10 has one hall per theme with repos as sections; the brief gives every repo its own concert. Proposal: both. The domed hall plays the themed concert, with repos as sections, and each repo building opens its own concert, with modules as sections, built from the same interior kit. Manya decides (section 8).
+- **Which hall a building opens.** PLAN 4.10 has one hall per theme with repos as sections; the brief gives every repo its own concert. Decided Dec 17: both. The domed hall plays the themed concert, with repos as sections, and each repo building opens its own concert, with modules as sections, built from the same interior kit.
 - **GitHub's logo on buildings and signs** (storyboards). It is another company's trademark, and as building signage it reads as their endorsement. Proposal: a generic code icon with a "View on GitHub" text link.
 - **The Eiffel Tower in the storyboards** is a real landmark, still an open decision (section 8; default: invented skylines).
 - **"Live" activity.** The site is rebuilt daily from static data, so panels say "as of" their date.
