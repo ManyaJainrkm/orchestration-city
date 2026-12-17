@@ -89,9 +89,60 @@
           "ciWorkflows": [],
           "note": "CI workflow .github/workflows/ci.yml proposed in pull request #1; listed in ciWorkflows once merged.",
           "template": {
-            "paths": ["src/components/ui/"],
+            "paths": [
+              "src/components/ui/",
+              "src/hooks/use-mobile.tsx",
+              "src/lib/error-capture.ts",
+              "src/lib/error-page.ts",
+              "src/lib/lovable-error-reporting.ts",
+              "src/lib/utils.ts",
+              "src/router.tsx",
+              "src/routes/__root.tsx",
+              "src/server.ts",
+              "src/start.ts",
+              "src/test/setup.ts"
+            ],
             "symbols": []
-          }
+          },
+          "summary": "Venn is a prototype student-connection web app built around one idea: match people by how they write about themselves, not by labels. Visitors answer three open prompts and pick activities they enjoy, then browse a ranked list of people in their orbit. A Work/Personal slider re-ranks matches live, and each card names the common thread. In this prototype the scores and threads come from seed data, not from analyzing answers. Answers and connection requests are saved through server functions on a libSQL database. I designed it and built it with AI coding tools.",
+          "capabilities": [
+            {
+              "title": "Work/Personal slider that re-ranks matches live",
+              "symbols": [
+                "src/routes/index.tsx::compatibility",
+                "src/routes/index.tsx::Venn/showMatches",
+                "src/api/venn.ts::clampBlend"
+              ]
+            },
+            {
+              "title": "Onboarding with three open prompts and a crayon-drawn activity picker with sound",
+              "symbols": [
+                "src/routes/index.tsx::Venn/submitAnswers",
+                "src/routes/index.tsx::ActivityScale",
+                "src/routes/index.tsx::useCrayonSound"
+              ]
+            },
+            {
+              "title": "Animated cut-paper intro and scroll-driven Earth dividers",
+              "symbols": ["src/routes/index.tsx::Intro", "src/routes/index.tsx::EarthDivider"]
+            },
+            {
+              "title": "Connection requests you can toggle, listed on their own page",
+              "symbols": [
+                "src/routes/index.tsx::Venn/toggleRequest",
+                "src/routes/connections.tsx::Connections",
+                "src/routes/connections.tsx::formatWhen"
+              ]
+            },
+            {
+              "title": "One database layer: a local file in development, Turso in production",
+              "symbols": [
+                "src/db/client.ts::createDb",
+                "src/db/client.ts::getDb",
+                "src/db/client.ts::readWorkerEnv"
+              ]
+            }
+          ]
         },
         {
           "owner": "ManyaJainrkm",
