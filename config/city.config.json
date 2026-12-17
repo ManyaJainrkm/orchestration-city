@@ -19,7 +19,66 @@
           "name": "agentic-ai",
           "ownership": "team",
           "included": true,
-          "ciWorkflows": [".github/workflows/tests.yml"]
+          "ciWorkflows": [".github/workflows/tests.yml"],
+          "summary": "PITWALL is a team capstone for an agentic AI course at ASU. A language-model agent makes one pit-stop decision at a time from a snapshot of a real Formula 1 race, using tools that run a race simulator. A second simulator that knows the whole race is the judge: each decision is scored by its regret, the seconds lost against the best plan from that moment. I built the evaluation harness: frozen scenario sets, result tables, paired comparisons with bootstrap confidence intervals, a guard that keeps every test offline, and the CI workflow. Teammates built the simulators, the agent and the data.",
+          "capabilities": [
+            {
+              "title": "Paired comparisons of the agent against each policy on shared scenarios, with wins, ties and losses",
+              "symbols": [
+                "f1-race-strategy-agent-local-test/src/eval/compare.py::paired_table",
+                "f1-race-strategy-agent-local-test/src/eval/compare.py::_values",
+                "f1-race-strategy-agent-local-test/src/eval/compare.py::main"
+              ]
+            },
+            {
+              "title": "Confidence intervals from a cluster bootstrap that resamples whole drivers or whole races",
+              "symbols": [
+                "f1-race-strategy-agent-local-test/src/eval/compare.py::cluster_bootstrap",
+                "f1-race-strategy-agent-local-test/src/eval/compare.py::_cluster_ids",
+                "f1-race-strategy-agent-local-test/src/eval/compare.py::metric_table"
+              ]
+            },
+            {
+              "title": "Frozen scenario sets: a sha256 digest of the items is saved, and loading an edited set fails",
+              "symbols": [
+                "f1-race-strategy-agent-local-test/src/eval/scenarios.py::ScenarioSet/compute_digest",
+                "f1-race-strategy-agent-local-test/src/eval/scenarios.py::ScenarioSet/save",
+                "f1-race-strategy-agent-local-test/src/eval/scenarios.py::ScenarioSet/load",
+                "f1-race-strategy-agent-local-test/tests/test_eval.py::test_scenario_set_is_frozen_by_its_digest"
+              ]
+            },
+            {
+              "title": "Seeded sampling of decision points per race, with failed snapshots recorded instead of raised",
+              "symbols": [
+                "f1-race-strategy-agent-local-test/src/eval/scenarios.py::sample_race",
+                "f1-race-strategy-agent-local-test/tests/test_eval.py::test_subsample_is_seeded_and_ordered",
+                "f1-race-strategy-agent-local-test/tests/test_eval.py::test_builder_failures_are_recorded_not_raised"
+              ]
+            },
+            {
+              "title": "Result tables: regret, stop agreement, first-pit error, and the agent's tool calls, tokens and latency",
+              "symbols": [
+                "f1-race-strategy-agent-local-test/src/eval/score.py::_summary",
+                "f1-race-strategy-agent-local-test/src/eval/score.py::_first_pit_error",
+                "f1-race-strategy-agent-local-test/src/eval/score.py::to_markdown"
+              ]
+            },
+            {
+              "title": "Rescoring saved agent decisions without calling the model again",
+              "symbols": [
+                "f1-race-strategy-agent-local-test/src/eval/policies.py::recorded_policy",
+                "f1-race-strategy-agent-local-test/tests/test_eval.py::test_recorded_policy_replays_saved_decisions"
+              ]
+            },
+            {
+              "title": "An offline guard: any test that resolves or connects to a remote host fails, loopback still works",
+              "symbols": [
+                "f1-race-strategy-agent-local-test/tests/conftest.py::_block_network",
+                "f1-race-strategy-agent-local-test/tests/test_offline_guard.py::test_remote_connection_is_blocked",
+                "f1-race-strategy-agent-local-test/tests/test_offline_guard.py::test_loopback_still_works"
+              ]
+            }
+          ]
         },
         {
           "owner": "saksh12",
