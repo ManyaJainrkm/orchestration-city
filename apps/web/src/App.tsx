@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { loadSite, type Site } from "./data.ts";
 import { Evidence } from "./Evidence.tsx";
 import { daysBetween, parseRoute, type Route } from "./lib.ts";
 import { List } from "./List.tsx";
 
 const STALE_AFTER_DAYS = 7;
+
+// WebGL and the scene load only on the plaza route, never with the list (PLAN 3).
+const CityView = lazy(() => import("./city/CityView.tsx"));
 
 export function App() {
   const [site, setSite] = useState<Site | null>(null);
@@ -41,6 +44,14 @@ export function App() {
         <a className="brand" href="#/">
           Orchestration City
         </a>
+        <nav aria-label="Views" className="views">
+          <a href="#/" aria-current={route.view === "list" ? "page" : undefined}>
+            Projects
+          </a>
+          <a href="#/city" aria-current={route.view === "city" ? "page" : undefined}>
+            The plaza
+          </a>
+        </nav>
         <p className="tagline">
           My GitHub projects as concert halls. Each repo's code becomes music, compiled from its
           static structure: files, functions, calls and entry points. The code is never run.
@@ -60,6 +71,11 @@ export function App() {
         {!site && !error && <p aria-busy="true">Loading projects...</p>}
         {site && route.view === "list" && <List city={site.city} />}
         {site && route.view === "evidence" && (repo ? <Evidence repo={repo} /> : <NotFound />)}
+        {site && route.view === "city" && (
+          <Suspense fallback={<p aria-busy="true">Loading the plaza...</p>}>
+            <CityView city={site.city} />
+          </Suspense>
+        )}
       </main>
       <footer className="foot">
         {site && (

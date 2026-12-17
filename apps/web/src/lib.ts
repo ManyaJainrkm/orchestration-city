@@ -110,10 +110,12 @@ export const plural = (n: number, one: string, many = `${one}s`) =>
 export const daysBetween = (from: string, to: Date) =>
   Math.floor((to.getTime() - new Date(from).getTime()) / 86_400_000);
 
-/** Route from the location hash: the list, or one repo's Evidence Mode. */
-export type Route = { view: "list" } | { view: "evidence"; owner: string; name: string };
+/** Route from the location hash: the list, one repo's Evidence Mode, or the plaza. */
+export type Route =
+  { view: "list" } | { view: "evidence"; owner: string; name: string } | { view: "city" };
 
 export function parseRoute(hash: string): Route {
+  if (hash === "#/city") return { view: "city" };
   const m = /^#\/repo\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/.exec(hash);
   return m?.[1] && m[2] ? { view: "evidence", owner: m[1], name: m[2] } : { view: "list" };
 }

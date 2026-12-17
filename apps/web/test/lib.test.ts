@@ -71,4 +71,9 @@ describe("parseRoute", () => {
     expect(parseRoute("#/repo/x/<script>")).toEqual({ view: "list" });
     expect(parseRoute("")).toEqual({ view: "list" });
   });
+
+  it("reads the plaza route exactly", () => {
+    expect(parseRoute("#/city")).toEqual({ view: "city" });
+    expect(parseRoute("#/city/x")).toEqual({ view: "list" });
+  });
 });
