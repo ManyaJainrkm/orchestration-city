@@ -192,3 +192,9 @@ Every real choice: what was picked, the alternatives, and why. Newest decisions 
 - **Rule:** the pipeline publishes `manifest.json` and `data/<generationId>/city.json` plus one score per repo (docs/site-data.md). A repo card holds config facts, CI, activity, code totals and the owner's evidence: symbols git blame credits mostly to the owner, minus template code, each with its reach, entry kinds and call counts. Capabilities written by the owner must link to that evidence.
 - **Alternatives:** publish the full IR and filter in the browser; store ready-made GitHub links.
 - **Why:** the full IR would publish teammates' symbol names and line counts for no reason, and would be several times larger, which works against the 3 s list view. Links built from owner, name, commit and path cannot be redirected by repo content (PLAN 4.9).
+
+## D33. Where AI may be mentioned (decided, Dec 16; asked for by the owner)
+
+- **Rule:** the AI tools used to build this project are never named in tracked content; the README's AI Disclosure section describes that help in general words, so the project does not read as all hand work when it was not. AI that does work in the product (the job matching embedding model, D5) or in an analyzed repo (a model a project calls) may be mentioned, only where it does work that fixed rules could not do.
+- **Alternatives:** no AI mentions at all (the earlier rule); naming every tool.
+- **Why:** the earlier rule banned all AI tool and vendor names, which hid real facts: D5 already names the embedding model, and Sage's summary needs to say it calls a language model. A disclosure is honest about how the project was built. Keeping AI out of the deterministic parts' descriptions keeps the main claim true: the same code always gives the same music.

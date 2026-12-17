@@ -58,7 +58,8 @@ Internship work appears as plaque text only, supplied by the owner. No code and 
 - No invented numbers anywhere. Use `[N]` placeholders for metrics that have not been measured yet.
 - No em dashes or en dashes in any UI copy, README or docs.
 - Do not copy or adapt code from any other "git city" project. This project is original.
-- No AI tool or vendor names in any tracked content: code, comments, commit messages, branch names, file and folder names, docs, package names, config keys or environment variable names.
+- Never name the AI tools used to build this project in any tracked content: code, comments, commit messages, branch names, file and folder names, docs, package names, config keys or environment variable names. The README's AI Disclosure section says, in general words, how AI assistance was used (D33).
+- AI that does work in the product or in an analyzed repo may be mentioned where it matters: the embedding model behind job matching (D5), or the model a project calls, in that project's summary. Mention AI only where it does work that fixed rules could not do. Never suggest AI where the code follows fixed rules: the analysis, the music, CI status and Evidence Mode.
 
 ## Working process
 
