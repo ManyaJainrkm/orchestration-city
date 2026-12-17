@@ -236,6 +236,17 @@
         },
         {
           "owner": "ManyaJainrkm",
+          "name": "Portfolio",
+          "ownership": "own",
+          "included": true,
+          "template": {
+            "paths": ["js/particles.js", "js/main.js", "js/util.js"],
+            "symbols": []
+          },
+          "note": "Found by discovery (D36); named here only for its template code (D19). particles.js is Vincent Garreau's MIT library and main.js and util.js are the HTML5 UP Dimension template, all three unchanged since the first commit. js/animations.js is the owner's."
+        },
+        {
+          "owner": "ManyaJainrkm",
           "name": "setu",
           "ownership": "own",
           "included": false,
