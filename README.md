@@ -49,3 +49,5 @@ See [DECISIONS.md](DECISIONS.md). Project rules: [docs/ENGINEERING_RULES.md](doc
 String samples: VS Chamber Orchestra: Community Edition (VSCO 2 CE) by Versilian Studios / Sam Gossner, with Ivy Audio / Simon Dalzell, released under CC0 1.0. Source: [github.com/sgossner/VSCO-2-CE](https://github.com/sgossner/VSCO-2-CE); homepage: [versilian-studios.com/vsco-community](https://versilian-studios.com/vsco-community/). The license asks for nothing; the credit is given because the authors ask for it.
 
 ## AI Disclosure
+
+An AI coding assistant helped build this project: drafting code, tests and docs, and checking them. I made the design, reviewed and approved every entry in DECISIONS.md, wrote the repo summaries, and reviewed the IR schema and the score compiler line by line. The project itself will use AI in one place: job matching will compare a job description with my code evidence using an embedding model. The analysis, the music, CI status and Evidence Mode use no AI. They follow fixed rules, so the same code always gives the same result.
