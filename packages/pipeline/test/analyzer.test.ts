@@ -10,7 +10,11 @@ beforeAll(async () => {
 
 function run(
   files: Record<string, string>,
-  extra: { template?: { paths: string[]; symbols: string[] }; parseTimeoutMs?: number } = {},
+  extra: {
+    template?: { paths: string[]; symbols: string[] };
+    sourceFolders?: string[];
+    parseTimeoutMs?: number;
+  } = {},
 ) {
   return analyzeRepo({
     repo: { owner: "Some-Owner", name: "Some.Repo", commit: "f".repeat(40) },
@@ -99,6 +103,30 @@ describe("analyzeRepo", () => {
   });
 });
 
+describe("source folders (D37)", () => {
+  const files = {
+    "dist/rain.mjs": "export function startRain() {\n  return 1;\n}\n",
+    "server.py": "def serve():\n    return 1\n",
+  };
+
+  it("analyzes a named build folder as hand-written source", () => {
+    const plain = run(files);
+    expect(plain.files.find((f) => f.path === "dist/rain.mjs")).toMatchObject({
+      status: "skipped",
+      reason: "generated",
+    });
+    const ir = run(files, { sourceFolders: ["dist/"] });
+    expect(ir.files.find((f) => f.path === "dist/rain.mjs")).toMatchObject({ status: "analyzed" });
+    expect(ir.symbols.map((s) => s.id)).toContain("some-owner/some.repo/dist/rain.mjs::startRain");
+  });
+
+  it("fails the run when a named folder matches nothing", () => {
+    expect(() => run(files, { sourceFolders: ["public/"] })).toThrow(
+      "source folders match nothing in the analyzed repo: public/",
+    );
+  });
+});
+
 describe("needsContent", () => {
   it("asks for source files and entry-point configs only", () => {
     expect(needsContent("src/a.ts", 10)).toBe(true);
@@ -106,5 +134,7 @@ describe("needsContent", () => {
     expect(needsContent("wrangler.jsonc", 10)).toBe(true);
     expect(needsContent("README.md", 10)).toBe(false);
     expect(needsContent("node_modules/x/index.js", 10)).toBe(false);
+    expect(needsContent("dist/app.mjs", 10)).toBe(false);
+    expect(needsContent("dist/app.mjs", 10, { sourceFolders: ["dist/"] })).toBe(true);
   });
 });

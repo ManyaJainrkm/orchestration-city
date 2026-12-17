@@ -15,6 +15,7 @@ import {
   analyzeRepo,
   classifyPath,
   needsContent,
+  type FilterOptions,
   type RepoFile,
 } from "@orchestration-city/analyzer";
 import {
@@ -55,7 +56,7 @@ function cloneBare(repo: RepoConfig): { dir: string; sha: string } {
 }
 
 /** Every file at the commit, with its size; bytes only for files the analyzer reads. */
-function readTree(dir: string, sha: string): RepoFile[] {
+function readTree(dir: string, sha: string, options: FilterOptions): RepoFile[] {
   const out: RepoFile[] = [];
   const listing = git(dir, ["ls-tree", "-r", "-l", "-z", sha]).toString("utf8");
   for (const row of listing.split("\0")) {
@@ -64,7 +65,7 @@ function readTree(dir: string, sha: string): RepoFile[] {
     const path = m[4] as string;
     const size = m[3] === "-" ? 0 : Number(m[3]);
     const file: RepoFile = { path, size };
-    if (needsContent(path, size))
+    if (needsContent(path, size, options))
       file.bytes = new Uint8Array(git(dir, ["cat-file", "blob", m[2] as string]));
     out.push(file);
   }
@@ -132,12 +133,15 @@ async function main() {
     const label = `${repo.owner}/${repo.name}`;
     try {
       const { dir, sha } = cloneBare(repo);
-      const files = readTree(dir, sha);
+      const filterOptions: FilterOptions = repo.sourceFolders
+        ? { sourceFolders: repo.sourceFolders }
+        : {};
+      const files = readTree(dir, sha, filterOptions);
       const mine = await ownerEmails(repo, cfg.ownerLogin);
       const owned = new Map<string, Set<number>>();
       let blameFailures = 0;
       for (const f of files) {
-        if (!f.bytes || !classifyPath(f.path, f.size).analyze) continue;
+        if (!f.bytes || !classifyPath(f.path, f.size, filterOptions).analyze) continue;
         try {
           const porcelain = git(dir, [
             "blame",
@@ -161,6 +165,7 @@ async function main() {
           parsers,
           isOwnerLine: (path, line) => owned.get(path)?.has(line) ?? false,
           ...(repo.template ? { template: repo.template } : {}),
+          ...(repo.sourceFolders ? { sourceFolders: repo.sourceFolders } : {}),
         }),
       );
       writeFileSync(

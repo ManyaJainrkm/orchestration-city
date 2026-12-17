@@ -34,6 +34,14 @@ export const RepoConfig = z.object({
       symbols: z.array(z.string().regex(/^[^:]+::.+$/, 'expected "path::qualname"')),
     })
     .optional(),
+  /**
+   * Folders whose name says build output (such as `dist/`) but which hold hand-written source
+   * in this repo, as repo paths ending in "/" (D37). Every entry must match a file in the
+   * analyzed repo, or the run fails.
+   */
+  sourceFolders: z
+    .array(z.string().regex(/^[^/].*\/$/, 'expected a folder path ending in "/"'))
+    .optional(),
   /** One paragraph in the owner's words, shown on the repo's card (docs/site-data.md). */
   summary: z.string().min(1).max(600).optional(),
   /**

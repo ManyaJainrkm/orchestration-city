@@ -13,6 +13,12 @@ export type PathVerdict =
 export interface FilterOptions {
   /** Files larger than this are skipped. Default 512 KiB. */
   maxFileBytes?: number;
+  /**
+   * Folders, as repo paths ending in "/", that hold hand-written source even though a folder
+   * name says build output (such as a site served straight from `dist/`). Files under them
+   * skip the build-folder check only; every other check still applies.
+   */
+  sourceFolders?: readonly string[];
 }
 
 const DEFAULT_MAX_FILE_BYTES = 512 * 1024;
@@ -70,9 +76,13 @@ export function languageOf(path: string): Language | null {
 }
 
 /** "vendored" or "generated" if any folder in the path marks it so, else null. Any file type. */
-export function folderSkipReason(path: string): "vendored" | "generated" | null {
+export function folderSkipReason(
+  path: string,
+  sourceFolders: readonly string[] = [],
+): "vendored" | "generated" | null {
   const dirs = path.split("/").slice(0, -1);
   if (dirs.some((d) => VENDORED_DIRS.has(d))) return "vendored";
+  if (sourceFolders.some((folder) => path.startsWith(folder))) return null;
   if (dirs.some((d) => GENERATED_DIRS.has(d))) return "generated";
   return null;
 }
@@ -84,7 +94,7 @@ export function classifyPath(
 ): PathVerdict {
   const name = path.slice(path.lastIndexOf("/") + 1);
 
-  const folderReason = folderSkipReason(path);
+  const folderReason = folderSkipReason(path, options.sourceFolders);
   if (folderReason) return { analyze: false, reason: folderReason };
   if (GENERATED_FILES.some((re) => re.test(name))) return { analyze: false, reason: "generated" };
   if (DECLARATION_FILES.test(name)) return { analyze: false, reason: "declarations" };

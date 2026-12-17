@@ -228,6 +228,14 @@
         },
         {
           "owner": "ManyaJainrkm",
+          "name": "farmos-autopilot",
+          "ownership": "team",
+          "included": true,
+          "sourceFolders": ["dist/"],
+          "note": "Team hackathon project (Hack Arizona, Nov 2026). The app is a teammate's; this fork adds the owner's demo features, which live in dist/ as hand-written source with no build step (D37). Named here because discovery skips forks. The owner's orchestration code is in FleetPhoenix pull requests, which join once merged."
+        },
+        {
+          "owner": "ManyaJainrkm",
           "name": "setu",
           "ownership": "own",
           "included": false,

@@ -297,6 +297,8 @@ I can measure the laptop and an emulated phone profile. Real phone numbers need 
 | Repo concert halls: keep the domed hall as the themed concert and give each repo building its own concert, or one of the two (11.8) | Answered Dec 17: both |
 | Module rule and instrument families: the rule that groups files into sections and maps sections to instruments (11.4), reviewed line by line like the compiler | Before 11.4 is built |
 | GitHub's logo on buildings and signs, as in the storyboards (11.8) | Before 11.6 |
+| FleetPhoenix: her four orchestration pull requests merged by its owner, then it joins as a team repo (D37) | Whenever merged |
+| Card text for `farmos-autopilot` (summary and capabilities) | Before it is featured |
 
 ---
 

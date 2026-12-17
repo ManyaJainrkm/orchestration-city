@@ -126,3 +126,39 @@ describe("folderSkipReason", () => {
     expect(folderSkipReason("web/index.html")).toBeNull();
   });
 });
+
+describe("source folders (D37)", () => {
+  const options = { sourceFolders: ["dist/"] };
+
+  it("reads files under a named build folder as source", () => {
+    expect(classifyPath("dist/app.mjs", 100, options)).toEqual({
+      analyze: true,
+      language: "javascript",
+    });
+    expect(classifyPath("dist/lib/rain.mjs", 100, options)).toMatchObject({ analyze: true });
+  });
+
+  it("still skips build folders it does not name", () => {
+    expect(classifyPath("dist/app.mjs", 100)).toEqual({ analyze: false, reason: "generated" });
+    expect(classifyPath("web/dist/app.mjs", 100, options)).toEqual({
+      analyze: false,
+      reason: "generated",
+    });
+    expect(classifyPath("build/app.mjs", 100, options)).toEqual({
+      analyze: false,
+      reason: "generated",
+    });
+  });
+
+  it("never lifts the vendored, minified or size checks", () => {
+    expect(folderSkipReason("dist/node_modules/x/index.js", ["dist/"])).toBe("vendored");
+    expect(classifyPath("dist/app.min.js", 100, options)).toEqual({
+      analyze: false,
+      reason: "minified",
+    });
+    expect(classifyPath("dist/app.mjs", 600_000, options)).toEqual({
+      analyze: false,
+      reason: "too-large",
+    });
+  });
+});

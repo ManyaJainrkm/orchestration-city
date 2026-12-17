@@ -11,7 +11,7 @@ import {
   type FileEntry,
 } from "@orchestration-city/schema";
 import { findEntryPoints, isEntryConfig } from "./entries.ts";
-import { classifyContent, classifyPath } from "./filter.ts";
+import { classifyContent, classifyPath, type FilterOptions } from "./filter.ts";
 import { fingerprintOf } from "./fingerprint.ts";
 import type { Parsers } from "./parsers.ts";
 import { isTsConfig, readAliases, type Repo } from "./resolve.ts";
@@ -35,6 +35,8 @@ export interface AnalyzeInput {
   isOwnerLine: (path: string, line: number) => boolean;
   /** Starter-template code from the repo config (D19). */
   template?: { paths: readonly string[]; symbols: readonly string[] };
+  /** Build-named folders that hold hand-written source in this repo (D37). */
+  sourceFolders?: readonly string[];
   maxFileBytes?: number;
   parseTimeoutMs?: number;
 }
@@ -42,9 +44,15 @@ export interface AnalyzeInput {
 const DEFAULT_PARSE_TIMEOUT_MS = 5000;
 
 /** Whether the analyzer needs this file's bytes. Everything else is listed by path and size. */
-export function needsContent(path: string, size: number, maxFileBytes?: number): boolean {
-  const opts = maxFileBytes === undefined ? {} : { maxFileBytes };
-  return classifyPath(path, size, opts).analyze || isEntryConfig(path) || isTsConfig(path);
+export function needsContent(path: string, size: number, options: FilterOptions = {}): boolean {
+  return classifyPath(path, size, options).analyze || isEntryConfig(path) || isTsConfig(path);
+}
+
+function filterOptions(input: AnalyzeInput): FilterOptions {
+  return {
+    ...(input.maxFileBytes === undefined ? {} : { maxFileBytes: input.maxFileBytes }),
+    ...(input.sourceFolders ? { sourceFolders: input.sourceFolders } : {}),
+  };
 }
 
 export function analyzeRepo(input: AnalyzeInput): CodebaseIR {
@@ -53,6 +61,12 @@ export function analyzeRepo(input: AnalyzeInput): CodebaseIR {
   const idPrefix = `${owner}/${name}/`;
   const files = [...input.files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   const decoder = new TextDecoder("utf-8", { fatal: true });
+  const unmatched = (input.sourceFolders ?? []).filter(
+    (folder) => !files.some((f) => f.path.startsWith(folder)),
+  );
+  if (unmatched.length > 0) {
+    throw new Error(`source folders match nothing in the analyzed repo: ${unmatched.join(", ")}`);
+  }
 
   const entries: FileEntry[] = [];
   const sources = new Map<string, SourceFile>();
@@ -70,11 +84,7 @@ export function analyzeRepo(input: AnalyzeInput): CodebaseIR {
           // An undecodable config simply matches no entry rule.
         }
       }
-      const verdict = classifyPath(
-        f.path,
-        f.size,
-        input.maxFileBytes === undefined ? {} : { maxFileBytes: input.maxFileBytes },
-      );
+      const verdict = classifyPath(f.path, f.size, filterOptions(input));
       if (!verdict.analyze) {
         entries.push({ path: f.path, status: "skipped", reason: verdict.reason });
         continue;

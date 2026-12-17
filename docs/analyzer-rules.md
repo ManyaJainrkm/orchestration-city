@@ -8,7 +8,7 @@ The analyzer reads static structure only. It never runs, imports or installs any
 
 Every file in the tree is listed once, sorted by path.
 
-1. **Path checks** (`packages/analyzer/src/filter.ts`): vendored or build folders, generated file names (`*_pb2.py`, `*.gen.ts`), declaration files (`*.d.ts`), minified files (`*.min.js`), unsupported languages, and files over the size cap are `skipped` with that reason.
+1. **Path checks** (`packages/analyzer/src/filter.ts`): vendored or build folders, generated file names (`*_pb2.py`, `*.gen.ts`), declaration files (`*.d.ts`), minified files (`*.min.js`), unsupported languages, and files over the size cap are `skipped` with that reason. A repo's config may name `sourceFolders` (D37): files under those folders skip the build-folder check only, because there the folder holds hand-written source. A named folder that matches no file stops the run.
 2. **Decode:** bytes that are not UTF-8 make the file `failed`, reason `not-utf8`.
 3. **Content checks:** a generated marker (`@generated`, `DO NOT EDIT`, `auto-generated`) in the first 10 lines, or any line over 1000 characters, makes the file `skipped` (`generated` or `minified`).
 4. **Parse:** a parse that runs past the time limit is `failed`, reason `timeout`. A tree with any ERROR or MISSING node is `failed`, reason `syntax-error` (D22). A failed file has no symbols and never fails the run.
