@@ -173,9 +173,16 @@ function jsFile(repo: Repo, target: string): string | undefined {
   return tries.find((t) => repo.paths.has(t));
 }
 
+/** Build-tool import suffixes that load a file as text, a URL or a worker, never as a module. */
+const NON_MODULE_QUERY = /^\?(raw|url|inline|worker|sharedworker|init)(&|$)/;
+
 /** null: outside the repo. "missing": an in-repo path (relative or aliased) that does not exist. */
-function jsModule(repo: Repo, fromFile: string, source: string): ModuleRef | "missing" | null {
-  const relative = source.startsWith("./") || source.startsWith("../");
+function jsModule(repo: Repo, fromFile: string, specifier: string): ModuleRef | "missing" | null {
+  const relative = specifier.startsWith("./") || specifier.startsWith("../");
+  // A browser loads "./rain.mjs?v=2" as the file rain.mjs; the query only busts caches.
+  const cut = relative ? specifier.search(/[?#]/) : -1;
+  if (cut >= 0 && NON_MODULE_QUERY.test(specifier.slice(cut))) return null;
+  const source = cut >= 0 ? specifier.slice(0, cut) : specifier;
   const targets = relative
     ? [join(dirname(fromFile), source)]
     : aliasTargets(repo, fromFile, source);

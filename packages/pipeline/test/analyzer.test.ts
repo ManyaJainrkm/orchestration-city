@@ -103,6 +103,45 @@ describe("analyzeRepo", () => {
   });
 });
 
+describe("imports with a query or hash", () => {
+  const rain = "export function startRain() {\n  return 1;\n}\n";
+
+  function edgesTo(ir: ReturnType<typeof run>, target: string) {
+    return ir.calls.filter((e) => e.kind === "resolved" && e.to.endsWith(target));
+  }
+
+  it("resolves a cache-busting query to the file it names", () => {
+    const ir = run({
+      "app.mjs": [
+        "import { startRain } from './rain.mjs?v=weather';",
+        "import { other } from './other.mjs#frag';",
+        "export function setRain() {",
+        "  return startRain() + other();",
+        "}",
+        "",
+      ].join("\n"),
+      "rain.mjs": rain,
+      "other.mjs": "export function other() {\n  return 2;\n}\n",
+    });
+    expect(edgesTo(ir, "rain.mjs::startRain")).toHaveLength(1);
+    expect(edgesTo(ir, "other.mjs::other")).toHaveLength(1);
+  });
+
+  it("does not treat a build tool's text or URL import as code", () => {
+    const ir = run({
+      "app.mjs": [
+        "import startRain from './rain.mjs?raw';",
+        "export function show() {",
+        "  return startRain();",
+        "}",
+        "",
+      ].join("\n"),
+      "rain.mjs": rain,
+    });
+    expect(edgesTo(ir, "rain.mjs::startRain")).toHaveLength(0);
+  });
+});
+
 describe("source folders (D37)", () => {
   const files = {
     "dist/rain.mjs": "export function startRain() {\n  return 1;\n}\n",
