@@ -7,3 +7,5 @@ allowBuilds:
   tree-sitter-javascript: false
   tree-sitter-python: false
   tree-sitter-typescript: false
+  # The deploy tool's local runtime; only "pages deploy" is used, which never starts it.
+  workerd: false

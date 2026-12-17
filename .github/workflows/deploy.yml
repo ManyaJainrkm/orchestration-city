@@ -1,0 +1,89 @@
+name: deploy
+
+# Daily pipeline (PLAN 3): analyze every included repo, build the site data, build the site and
+# deploy it as one immutable deployment. If any step fails, nothing is deployed and the last
+# good deployment stays live. Never runs on pull requests, so secrets never meet untrusted code.
+on:
+  schedule:
+    - cron: "17 6 * * *" # once a day, 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time; a new run waits instead of cancelling one that is publishing.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  PROJECT: orchestration-city
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Actions are pinned to commit SHAs; the comment names the release.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+
+      # Bare clones only: analyzed code is read as data, never checked out, installed or run.
+      - run: pnpm analyze:repos
+        env:
+          REPO_READ_TOKEN: ${{ secrets.REPO_READ_TOKEN }}
+      - run: pnpm build:data
+        env:
+          REPO_READ_TOKEN: ${{ secrets.REPO_READ_TOKEN }}
+      - run: pnpm build:web
+
+      # Only the published site data, which is public anyway; never the IR (D32).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-data
+          path: .cache/site
+          retention-days: 7
+
+      # The host's deploy action runs the deploy tool pinned in the lockfile (wranglerVersion matches
+      # it, so nothing is installed here) and takes the generic secrets as inputs, so no variable in
+      # this file is named after a vendor or tool (D34). Usage metrics are off.
+      - run: pnpm exec wrangler telemetry disable
+      - name: list site projects
+        id: projects
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        with:
+          apiToken: ${{ secrets.DEPLOY_API_TOKEN }}
+          accountId: ${{ secrets.DEPLOY_ACCOUNT_ID }}
+          wranglerVersion: "4.173.1"
+          packageManager: pnpm
+          command: pages project list --json
+      - name: create the site project on the first run
+        if: >-
+          ${{ !contains(steps.projects.outputs.command-output,
+          format('"Project Name": "{0}"', env.PROJECT)) }}
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        with:
+          apiToken: ${{ secrets.DEPLOY_API_TOKEN }}
+          accountId: ${{ secrets.DEPLOY_ACCOUNT_ID }}
+          wranglerVersion: "4.173.1"
+          packageManager: pnpm
+          command: pages project create ${{ env.PROJECT }} --production-branch=main
+      - name: read the generation id
+        id: generation
+        run: echo "id=$(jq -r .generationId .cache/site/manifest.json)" >> "$GITHUB_OUTPUT"
+      - name: deploy
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        with:
+          apiToken: ${{ secrets.DEPLOY_API_TOKEN }}
+          accountId: ${{ secrets.DEPLOY_ACCOUNT_ID }}
+          wranglerVersion: "4.173.1"
+          packageManager: pnpm
+          command: >-
+            pages deploy apps/web/dist --project-name=${{ env.PROJECT }} --branch=main
+            --commit-hash=${{ github.sha }} --commit-message="data ${{ steps.generation.outputs.id }}"
