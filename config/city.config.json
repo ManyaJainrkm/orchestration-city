@@ -34,7 +34,52 @@
           "ownership": "own",
           "included": true,
           "ciWorkflows": [],
-          "note": "CI workflow .github/workflows/ci.yml proposed in pull request #1; listed in ciWorkflows once merged."
+          "note": "CI workflow .github/workflows/ci.yml proposed in pull request #1; listed in ciWorkflows once merged.",
+          "summary": "Sage is a career-development tool that reasons about the real distance between a candidate's resume and a target role, rather than matching keywords. A cheap filter narrows a seeded dataset of job postings to a role-type shortlist, then a language model reasons over it in one structured call rendered several ways. It surfaces a calibrated fit score, the skill gaps that recur across postings, and a direction to build for each. Every claim is verified in code: strengths must quote the resume verbatim, and recurrence counts are derived from validated posting IDs, never trusted from the model.",
+          "capabilities": [
+            {
+              "title": "Readiness for a role type, with gaps aggregated across postings",
+              "symbols": [
+                "src/lib/job-retrieval.ts::shortlistForRole",
+                "src/lib/job-retrieval.ts::postingsForRole",
+                "src/lib/sage-reasoning.ts::analyzeResumeAgainstPostings",
+                "src/routes/readiness.tsx::ReadinessView"
+              ]
+            },
+            {
+              "title": "Fit, gaps and strengths against a pasted job description",
+              "symbols": [
+                "src/server/reasoning.ts::jdToPosting",
+                "src/routes/index.tsx::SageHome/runSingle",
+                "src/routes/analysis.tsx::AnalysisView"
+              ]
+            },
+            {
+              "title": "Verbatim evidence checks: citations not found in the resume are dropped and logged",
+              "symbols": [
+                "src/lib/reasoning-schema.ts::resolveResumeEvidence",
+                "src/lib/reasoning-schema.ts::verifyStrengths",
+                "src/lib/reasoning-schema.ts::verifyBuriedStrengths",
+                "src/lib/reasoning-schema.ts::logEvidenceFailure"
+              ]
+            },
+            {
+              "title": "Gap recurrence counted in code from validated posting IDs, threshold of 4",
+              "symbols": [
+                "src/lib/reasoning-schema.ts::verifyRecurringGaps",
+                "src/lib/reasoning-schema.ts::isRecurringGap"
+              ]
+            },
+            {
+              "title": "In-browser resume parsing for PDF, DOCX and TXT, with a paste fallback for scanned PDFs",
+              "symbols": [
+                "src/lib/resume-extraction.ts::extractResumeFile",
+                "src/lib/resume-extraction.ts::extractPdf",
+                "src/lib/resume-extraction.ts::extractDocx",
+                "src/lib/resume-extraction.ts::ScannedResumeError/constructor"
+              ]
+            }
+          ]
         },
         {
           "owner": "ManyaJainrkm",
