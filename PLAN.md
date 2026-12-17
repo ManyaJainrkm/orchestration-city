@@ -223,6 +223,7 @@ Each stage: tests first, small commits, gate checks run and reported before the 
 - Pixel-art pipeline (4.10) built first and tested on the phone profile before any detailed modelling, because it sets the frame budget for everything else.
 - Hall interior as in 4.10.
 - Plaza as in 4.10: square, fountain, boulevard, hall facade, one block per repo, canal and bridge, CI weather. Weather is the first thing cut if late, then decorative detail.
+- Vibrance is required, not polish (Manya, Dec 17): a palette of 48 to 64 colours sampled from the two plaza references instead of the 21 picked by eye, bloom on lamps and windows, and cheap batched detail (flower boxes, blossom trees, striped awnings, cafe tables, canal reflections, gilded hall trim).
 - Perf overlay (fps, frame time p95, JS heap where the browser exposes it).
 - **GATE:** sync offset measured and reported; load time, frame rate and memory on a laptop and on your mid-range phone (6.5).
 
@@ -292,6 +293,10 @@ I can measure the laptop and an emulated phone profile. Real phone numbers need 
 | Where the reference images came from (made by you with an image tool, or someone else's art), so we know if they can be committed and how to credit them | Before they are committed |
 | Real landmarks in the skyline: yes or no (the design doc says no) | Day 8 |
 | Visitor cities: when | Answered Dec 14: after Dec 24, first post-launch feature, before La Diva. Analyzer and compiler stay browser-safe from Day 2 (section 10) |
+| Order after Dec 24 of stroll mode and repo concert halls (section 11) against visitor cities (10) and La Diva (9) | Before post-launch work starts |
+| Repo concert halls: keep the domed hall as the themed concert and give each repo building its own concert, or one of the two (11.8) | Before 11.2 |
+| Module rule and instrument families: the rule that groups files into sections and maps sections to instruments (11.4), reviewed line by line like the compiler | Before 11.4 is built |
+| GitHub's logo on buildings and signs, as in the storyboards (11.8) | Before 11.6 |
 
 ---
 
@@ -380,3 +385,65 @@ A visitor types a GitHub username and gets their own small Parisian city: a plaz
 **Estimate.** About 3 working days after launch: fetcher with budget meter, Worker wiring, repo picker, labels, tests with recorded GitHub responses (including the rate-limit and over-cap paths), and a Playwright flow.
 
 **Gate.** A city for a sample public account builds within [N] s on a laptop and on the phone profile; a Playwright network check confirms no request to our own site carries the username; the rate-limit and over-cap paths pass their tests.
+
+---
+
+## 11. Post-launch: stroll mode and repository concert halls
+
+Manya's brief of December 17, in her words: `docs/concert-halls-brief.md`. Storyboards, local only: `references/interiors/` (`stroll-storyboard.png`, `repo-concert-storyboard.png` and mood images). This section is the plan for building it. Where they differ, the brief wins unless this section gives a reason and she has agreed. Not started until every Dec 24 gate passes and she says go.
+
+**Her three non-negotiables.**
+- **M1.** The conductor conducts the generated score: tempo, section entrances and transitions, never a free-running animation.
+- **M2.** Modules are selectable: hear one alone and see exactly which files it is.
+- **M3.** Real evidence is reachable from the hall: source, architecture, demos, GitHub.
+
+**What already exists to build on.** One score per repo with its tempo, every phrase's start, role and symbol, and every note's player, where a player is a file (D26). One shared transport that visuals read every frame (4.8). Evidence Mode, with permalinks pinned to the analyzed commit. The plaza scene and pixel pass (D35), and repo discovery (D36).
+
+### 11.1 Stroll mode
+- Arrow keys or WASD walk; dragging, or pointer lock with Esc to leave, looks around; on a phone, an on-screen stick and drag. The bird's-eye view stays the default, the reduced-motion view and a one-key way back; the list view stays the route for keyboard and screen-reader visitors.
+- Collision against building footprints from the pure layout functions, so it can be tested without WebGL.
+- Street level needs a facade kit: doors, cornices, balconies with flowers, shop fronts, the canal walk and a garden. From above, boxes are enough; at eye level they are not, which makes this kit most of the work.
+- Moving cameras make pixel art shimmer (R9). Snap the camera to the pixel grid whenever it stops, keep moves smooth, and measure how much shimmer is left while walking.
+- Pedestrians to greet (storyboard 8) come after the halls.
+
+### 11.2 Entering a building
+Walk up to a door and press Enter or click it: the doors open, light spills out, and one continuous camera path carries the visitor down a short corridor into the auditorium while the interior loads (it is lazy, like the plaza). Leaving is always one key or button away and walks back out to the street (brief 12F).
+
+### 11.3 The repo hall interior
+One shared interior kit: stage and proscenium, velvet curtains, chandeliers, curved balconies, gilded panels and arched windows. Variations by hall theme (brief 14), never a new style per repo. The repo's name and summary above the stage are DOM text, as on the plaza (brief 15).
+
+### 11.4 Modules as orchestra sections (M2)
+- **Module rule.** A module is a folder, by one fixed rule: the first level of folders under the repo's source root (such as `src/api` or `src/components`), with small folders merged into "Other". A section is labelled with its folder name. It gets a role name such as "UI" or "Data" only when a written rule supports it (for example, most of its files import React). The brief's Frontend, Backend, Data and Infrastructure are its own examples, and the analyzer cannot tell them apart honestly without such a rule.
+- **Solo and mute.** Every note names its file, so a module's layer is the notes whose player is in that folder. Gains ramp over a beat or two rather than cutting (brief 11).
+- **The silence problem, stated plainly.** D28 plays the owner's code in reading order until 64 seconds are used. A module the reading order does not reach would be silent when soloed, which would look broken. Proposal: compile each module as its own layer, read from that module's entry points within its own budget, and play the full piece as all the layers together. This changes the compiler, so Manya reviews it line by line, and the listening test runs again.
+- **Instrument families.** The score knows only five string voices today. Brass, woodwinds, keys and percussion need score version 2 and more samples (VSCO 2 CE has them, CC0; licence re-checked, size budget set). Mapping a module to a family is a fixed rule, decided and reviewed like D28.
+- **Musicians.** A capped number per section, never one per file (brief 4; 4.10 already caps players and seats the rest at a back desk). Files and functions appear when a section is selected. The function list is Evidence Mode filtered to that module, so every name links to its source (M3).
+- **Infrastructure.** Dockerfiles, Kubernetes files and CI workflow files have no functions, so no code-derived notes. They appear in the module gallery and play nothing. Percussion keyed to CI runs would not come from code, so it is not planned.
+
+### 11.5 The conductor (M1)
+The beat comes from the score's tempo on the shared transport. A cue to a section comes from that section's next phrase start, dynamics from note velocities, and the cut-off from the score's end. Pause lowers the baton; solo turns the conductor to that section. A test checks that every cue lands on a phrase start, and the sync gate (4.8) measures the offset on screen.
+
+### 11.6 Panels and evidence (M3)
+- **Project details.** Name, summary, languages from the IR, CI state, activity, and links to GitHub and the live deployment, taken from config. Frameworks only from dependency files by a fixed rule; this is new pipeline data. Open pull requests and issues are counts from the daily run, shown with their date, never called live.
+- **Activity.** A commit heatmap and timeline for the owner's repos. In team repos, only the owner's own commits, so teammates' names and messages are not published (as in D32).
+- **Architecture.** A module dependency graph drawn from the IR's resolved call edges between modules: verified by analysis. Database, API and deployment diagrams only as the owner's own labelled content, never inferred.
+- **Demo.** Screenshots she supplies, a video and the live deployment link. Nothing from an analyzed repo runs on this site (4.9).
+
+### 11.7 CI and the music
+The repo-level tuning layer stays as it is: detuned only while CI is failing (D26). Making a single section dissonant needs a failing check tied to a module, which the daily data cannot do, so it is not built. No CI and stale data each get their own explicit, neutral display (brief 13).
+
+### 11.8 Not adopted as written, and why
+- **Which hall a building opens.** PLAN 4.10 has one hall per theme with repos as sections; the brief gives every repo its own concert. Proposal: both. The domed hall plays the themed concert, with repos as sections, and each repo building opens its own concert, with modules as sections, built from the same interior kit. Manya decides (section 8).
+- **GitHub's logo on buildings and signs** (storyboards). It is another company's trademark, and as building signage it reads as their endorsement. Proposal: a generic code icon with a "View on GitHub" text link.
+- **The Eiffel Tower in the storyboards** is a real landmark, still an open decision (section 8; default: invented skylines).
+- **"Live" activity.** The site is rebuilt daily from static data, so panels say "as of" their date.
+- **The portrait-gallery mood image** is a screenshot of someone else's game: mood only, nothing copied from it.
+
+### 11.9 Order and rough size
+1. Module rule, per-module layers and the score v2 decision, for Manya's line-by-line review: about 3 days.
+2. One repo hall: interior kit, the conductor, section select, solo and mute, functions linked to source: about 1.5 weeks.
+3. Panels and their new pipeline data: about 1 week.
+4. Stroll mode, the facade kit and the door transition: about 1.5 weeks.
+5. Instrument families, samples and the listening test again: about 1 week.
+
+Several weeks in all; these are rough. **Gates:** the conductor's cue offset is measured on screen; a test proves a solo plays only that module's notes; every panel fact traces to pipeline data in a test; frame time while walking, on her phone.
