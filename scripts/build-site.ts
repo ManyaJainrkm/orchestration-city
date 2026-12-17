@@ -21,7 +21,8 @@ import {
   scoreContext,
   type Daily,
 } from "@orchestration-city/pipeline";
-import { City, CityConfig, CodebaseIR, Manifest, type RepoCard } from "@orchestration-city/schema";
+import { City, CodebaseIR, Manifest, type RepoCard } from "@orchestration-city/schema";
+import { readResolved } from "./resolved.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const offline = process.argv.includes("--offline");
@@ -29,9 +30,8 @@ const token = process.env.REPO_READ_TOKEN;
 if (!offline && !token)
   throw new Error("REPO_READ_TOKEN is not set. Use a read-only GitHub token.");
 const gh = github(token ?? "", "orchestration-city-site");
-const cfg = CityConfig.parse(
-  JSON.parse(readFileSync(join(ROOT, "config/city.config.json"), "utf8")),
-);
+// The repos the last analysis resolved (D36), so the site lists exactly what was analyzed.
+const cfg = readResolved(offline);
 
 const now = new Date();
 const head = execFileSync("git", ["rev-parse", "--short=7", "HEAD"], {

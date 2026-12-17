@@ -1,0 +1,234 @@
+/**
+ * Finding the owner's repos each run (D36). The rules are pure functions; resolveConfig is
+ * the only part that reads the network. Its result is the config with every repo named and
+ * every repo's CI workflows filled in, which the later pipeline steps read unchanged.
+ */
+import type { CityConfig, HallConfig, RepoConfig } from "@orchestration-city/schema";
+import { parse as parseYaml } from "yaml";
+import type { GitHub } from "./github.ts";
+
+/** A public repo of the owner, as GitHub's repo list describes it. */
+export interface FoundRepo {
+  name: string;
+  fork: boolean;
+  archived: boolean;
+  private: boolean;
+  /** GitHub's primary language, by bytes. null for an empty repo. */
+  language: string | null;
+  /** Kilobytes. 0 for an empty repo. */
+  size: number;
+  createdAt: string;
+  topics: string[];
+}
+
+/** A repo whose CI workflows are known: named in config, or detected (D36). */
+export type ResolvedRepo = Omit<RepoConfig, "ciWorkflows"> & { ciWorkflows: string[] };
+export type ResolvedHall = Omit<HallConfig, "repos"> & { repos: ResolvedRepo[] };
+export type ResolvedConfig = Omit<CityConfig, "halls"> & { halls: ResolvedHall[] };
+
+/** The config as it stands, with no CI where none is named: for offline work only. */
+export function asResolved(cfg: CityConfig): ResolvedConfig {
+  return {
+    ...cfg,
+    halls: cfg.halls.map((h) => ({
+      ...h,
+      repos: h.repos.map((r) => ({ ...r, ciWorkflows: r.ciWorkflows ?? [] })),
+    })),
+  };
+}
+
+export type SkipReason =
+  | "named in config"
+  | "excluded"
+  | "fork"
+  | "archived"
+  | "private"
+  | "empty"
+  | "language"
+  | "too new";
+
+type Discover = NonNullable<CityConfig["discover"]>;
+
+const key = (owner: string, name: string) => `${owner}/${name}`.toLowerCase();
+
+/** Why a found repo stays out of the city, or null when it joins. First reason wins. */
+export function skipReason(
+  repo: FoundRepo,
+  rules: Discover,
+  named: ReadonlySet<string>,
+  owner: string,
+  now: Date,
+): SkipReason | null {
+  if (named.has(key(owner, repo.name))) return "named in config";
+  if (rules.exclude.some((n) => n.toLowerCase() === repo.name.toLowerCase())) return "excluded";
+  if (repo.fork) return "fork";
+  if (repo.archived) return "archived";
+  if (repo.private) return "private";
+  if (repo.size === 0 || repo.language === null) return "empty";
+  if (!rules.languages.includes(repo.language)) return "language";
+  const ageDays = (now.getTime() - new Date(repo.createdAt).getTime()) / 86_400_000;
+  if (ageDays < rules.minAgeDays) return "too new";
+  return null;
+}
+
+/** The first hall listing one of the repo's topics, else the default hall. */
+export function hallFor(topics: readonly string[], halls: readonly HallConfig[], fallback: string) {
+  return halls.find((h) => h.topics?.some((t) => topics.includes(t)))?.id ?? fallback;
+}
+
+/** "team" when anyone but the owner (bots aside) has commits in the repo. */
+export function ownershipFrom(
+  contributors: readonly { login: string; type: string }[],
+  owner: string,
+): "own" | "team" {
+  const others = contributors.filter(
+    (c) => c.type === "User" && c.login.toLowerCase() !== owner.toLowerCase(),
+  );
+  return others.length > 0 ? "team" : "own";
+}
+
+const NOT_CI = /deploy|release|publish|pages/i;
+
+/**
+ * Whether a workflow file counts as CI (D14, D36): it runs on push or pull_request, and
+ * neither its file name nor its name mentions deploy, release, publish or pages. A file
+ * that does not parse does not count.
+ */
+export function isCiWorkflow(path: string, text: string): boolean {
+  let doc: unknown;
+  try {
+    doc = parseYaml(text);
+  } catch {
+    return false;
+  }
+  if (typeof doc !== "object" || doc === null) return false;
+  const { on, name } = doc as { on?: unknown; name?: unknown };
+  const triggers =
+    typeof on === "string"
+      ? [on]
+      : Array.isArray(on)
+        ? on.map(String)
+        : typeof on === "object" && on !== null
+          ? Object.keys(on)
+          : [];
+  const runsOnChanges = triggers.includes("push") || triggers.includes("pull_request");
+  const fileName = path.split("/").at(-1) ?? path;
+  return (
+    runsOnChanges && !NOT_CI.test(fileName) && !NOT_CI.test(typeof name === "string" ? name : "")
+  );
+}
+
+/** Discovered repos, appended to their halls after the repos named in config. */
+export function withDiscovered(
+  cfg: CityConfig,
+  found: readonly { repo: RepoConfig; hall: string }[],
+): HallConfig[] {
+  return cfg.halls.map((h) => ({
+    ...h,
+    repos: [...h.repos, ...found.filter((f) => f.hall === h.id).map((f) => f.repo)],
+  }));
+}
+
+// ------------------------------------------------------------------ network
+
+async function listAll<T>(gh: GitHub, url: string): Promise<T[]> {
+  const out: T[] = [];
+  for (let next: string | null = url; next;) {
+    const page = await gh.get(next);
+    out.push(...(page.data as T[]));
+    next = page.next;
+  }
+  return out;
+}
+
+/** The repo's workflow files that count as CI, by isCiWorkflow. None when it has no folder. */
+export async function detectCiWorkflows(
+  gh: GitHub,
+  owner: string,
+  name: string,
+): Promise<string[]> {
+  const base = `https://api.github.com/repos/${owner}/${name}/contents/.github/workflows`;
+  let files: { path: string; type: string }[];
+  try {
+    files = (await gh.get(base)).data as { path: string; type: string }[];
+  } catch (err) {
+    if (String(err).includes("-> 404")) return [];
+    throw err;
+  }
+  const out: string[] = [];
+  for (const f of files.filter((f) => f.type === "file" && /\.ya?ml$/.test(f.path))) {
+    const file = (await gh.get(`https://api.github.com/repos/${owner}/${name}/contents/${f.path}`))
+      .data as { content: string; encoding: string };
+    const text = Buffer.from(file.content, file.encoding === "base64" ? "base64" : "utf8").toString(
+      "utf8",
+    );
+    if (isCiWorkflow(f.path, text)) out.push(f.path);
+  }
+  return out.sort();
+}
+
+export interface Resolved {
+  config: ResolvedConfig;
+  /** One line per found repo and per detected workflow list, for the run log. */
+  report: string[];
+}
+
+/**
+ * The config with discovered repos added and every repo's CI workflows filled in. Repos
+ * named in config keep everything they say; only a missing ciWorkflows is detected.
+ */
+export async function resolveConfig(gh: GitHub, cfg: CityConfig, now: Date): Promise<Resolved> {
+  const report: string[] = [];
+  const owner = cfg.ownerLogin;
+  const named = new Set(cfg.halls.flatMap((h) => h.repos.map((r) => key(r.owner, r.name))));
+  const found: { repo: RepoConfig; hall: string }[] = [];
+
+  if (cfg.discover) {
+    const rules = cfg.discover;
+    const listed = await listAll<Record<string, unknown>>(
+      gh,
+      `https://api.github.com/users/${owner}/repos?type=owner&sort=created&direction=asc&per_page=100`,
+    );
+    for (const r of listed) {
+      const repo: FoundRepo = {
+        name: String(r.name),
+        fork: r.fork === true,
+        archived: r.archived === true,
+        private: r.private === true,
+        language: typeof r.language === "string" ? r.language : null,
+        size: Number(r.size),
+        createdAt: String(r.created_at),
+        topics: Array.isArray(r.topics) ? r.topics.map(String) : [],
+      };
+      const skip = skipReason(repo, rules, named, owner, now);
+      if (skip) {
+        report.push(`found ${repo.name}: left out (${skip})`);
+        continue;
+      }
+      const contributors = await listAll<{ login: string; type: string }>(
+        gh,
+        `https://api.github.com/repos/${owner}/${repo.name}/contributors?per_page=100`,
+      );
+      const hall = hallFor(repo.topics, cfg.halls, rules.defaultHall);
+      const ownership = ownershipFrom(contributors, owner);
+      found.push({ repo: { owner, name: repo.name, ownership, included: true }, hall });
+      report.push(`found ${repo.name}: joins ${hall} as ${ownership}`);
+    }
+  }
+
+  const halls: ResolvedHall[] = [];
+  for (const h of withDiscovered(cfg, found)) {
+    const repos: ResolvedRepo[] = [];
+    for (const r of h.repos) {
+      if (r.ciWorkflows || !r.included) {
+        repos.push({ ...r, ciWorkflows: r.ciWorkflows ?? [] });
+        continue;
+      }
+      const ciWorkflows = await detectCiWorkflows(gh, r.owner, r.name);
+      report.push(`ci ${r.owner}/${r.name}: ${ciWorkflows.join(", ") || "none"}`);
+      repos.push({ ...r, ciWorkflows });
+    }
+    halls.push({ ...h, repos });
+  }
+  return { config: { ...cfg, halls }, report };
+}

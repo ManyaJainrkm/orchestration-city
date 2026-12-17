@@ -34,7 +34,7 @@ The one Dec 24 change for visitor cities: the analyzer and compiler must run in 
 | CI weather | Eight weather states | Five CI states | Five states are the data model; streak length and flakiness are stored as attributes so richer weather (and La Diva) can be added later without a schema change. |
 | Art direction | Stylized low-poly, "no mixing with pixel art" | Retro pixel-art Paris at sunset, per the reference images in `references/` | Low-poly 3D rendered through a pixel-art pipeline (D9, 4.10). React Three Fiber stays. |
 | Landmarks | "Inspired by Paris, not a replica: no copied landmarks" | References show recognizable real landmarks in the skyline | Open decision, section 8. Default until decided: invented skyline silhouettes only. |
-| Whose city | Manya's repos only | Brief: an explicit repo list in config, never "all repos of a user"; the browser reads only static JSON. Added Dec 14: visitors can build their own city | Manya's city keeps every brief rule. Visitor cities run entirely in the visitor's browser on repos the visitor picks (up to six), with no server and no token added. Post-launch, section 10. |
+| Whose city | Manya's repos only | Brief: an explicit repo list in config, never "all repos of a user"; the browser reads only static JSON. Added Dec 14: visitors can build their own city | Manya's city keeps every brief rule. Changed Dec 17 (D36), at her request: her own public repos are found each run instead of listed by hand; the config keeps team repos, exclusions, template code and her text. Visitor cities run entirely in the visitor's browser on repos the visitor picks (up to six), with no server and no token added. Post-launch, section 10. |
 
 ---
 

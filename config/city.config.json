@@ -13,6 +13,7 @@
       },
       "bpm": 120,
       "feel": "half-time",
+      "topics": ["ai", "agents", "llm", "machine-learning", "deep-learning", "nlp"],
       "repos": [
         {
           "owner": "f1-t",
@@ -92,8 +93,6 @@
           "name": "Sage-Project",
           "ownership": "own",
           "included": true,
-          "ciWorkflows": [],
-          "note": "CI workflow .github/workflows/ci.yml proposed in pull request #1; listed in ciWorkflows once merged.",
           "summary": "Sage is a career-development tool that reasons about the real distance between a candidate's resume and a target role, rather than matching keywords. A cheap filter narrows a seeded dataset of job postings to a role-type shortlist, then a language model reasons over it in one structured call rendered several ways. It surfaces a calibrated fit score, the skill gaps that recur across postings, and a direction to build for each. Every claim is verified in code: strengths must quote the resume verbatim, and recurrence counts are derived from validated posting IDs, never trusted from the model.",
           "capabilities": [
             {
@@ -145,8 +144,6 @@
           "name": "venn-connections",
           "ownership": "own",
           "included": true,
-          "ciWorkflows": [],
-          "note": "CI workflow .github/workflows/ci.yml proposed in pull request #1; listed in ciWorkflows once merged.",
           "template": {
             "paths": [
               "src/components/ui/",
@@ -208,7 +205,6 @@
           "name": "cf_ai_deploycoach",
           "ownership": "own",
           "included": true,
-          "ciWorkflows": [],
           "template": {
             "paths": [],
             "symbols": [
@@ -228,20 +224,24 @@
               "cf-ai-deploycoach/src/server.ts::ChatAgent/executeTask",
               "cf-ai-deploycoach/src/server.ts::default.fetch"
             ]
-          },
-          "note": "CI workflow .github/workflows/ci.yml proposed in pull request #1; listed in ciWorkflows once merged."
+          }
         },
         {
           "owner": "ManyaJainrkm",
           "name": "setu",
           "ownership": "own",
           "included": false,
-          "ciWorkflows": [],
           "note": "Left out of the hall (D17): git blame credits none of its analyzable lines to the owner. Its Pages deploy is not CI."
         }
       ]
     }
   ],
+  "discover": {
+    "languages": ["Python", "JavaScript", "TypeScript"],
+    "minAgeDays": 3,
+    "exclude": [],
+    "defaultHall": "ai-agents"
+  },
   "classified": [
     {
       "id": "safexpress-internship",

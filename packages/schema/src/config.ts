@@ -1,8 +1,9 @@
 import { z } from "zod";
 
 /**
- * The city config: the explicit list of repos that become the city.
- * Never "all repos of a user". Every repo is named here on purpose.
+ * The city config. The owner's own public repos are found each run (D36); this file names
+ * only what discovery cannot know: team repos in other accounts, repos to hide, starter
+ * template code, and the owner's own words. A repo named here always wins over discovery.
  */
 
 const githubName = z.string().regex(/^[A-Za-z0-9_.-]+$/, "letters, digits, '_', '.', '-' only");
@@ -12,13 +13,14 @@ export const RepoConfig = z.object({
   name: githubName,
   /** "own": Manya owns the repo. "team": read only, never forked or re-hosted. */
   ownership: z.enum(["own", "team"]),
-  /** false while a repo is only a candidate (for example waiting on the audit). */
+  /** false keeps the repo out of the city, even when discovery finds it. */
   included: z.boolean(),
   /**
    * Workflow files whose runs count as CI, as repo paths such as ".github/workflows/tests.yml".
-   * Empty means "No CI configured". Deploy workflows are not listed here.
+   * Empty means "No CI configured". Deploy workflows are not listed here. Left out, the
+   * pipeline finds them by the D36 rule each run.
    */
-  ciWorkflows: z.array(z.string().startsWith(".github/workflows/")),
+  ciWorkflows: z.array(z.string().startsWith(".github/workflows/")).optional(),
   /**
    * Code that came from a starter template, whatever git blame says (D19).
    * It plays as accompaniment and never appears in Evidence Mode.
@@ -61,7 +63,10 @@ export const HallConfig = z.object({
   }),
   bpm: z.number().int().min(40).max(200),
   feel: z.enum(["straight", "half-time"]),
-  repos: z.array(RepoConfig).min(1),
+  /** A discovered repo tagged on GitHub with any of these topics joins this hall (D36). */
+  topics: z.array(z.string().regex(/^[a-z0-9-]+$/)).optional(),
+  /** Repos named on purpose, in order. Discovered repos follow them. */
+  repos: z.array(RepoConfig),
 });
 export type HallConfig = z.infer<typeof HallConfig>;
 
@@ -82,8 +87,30 @@ export const CityConfig = z
     activityWindowDays: z.number().int().positive(),
     halls: z.array(HallConfig).min(1),
     classified: z.array(ClassifiedBuilding),
+    /**
+     * Finding the owner's repos each run (D36): public, not forks, not archived, not empty,
+     * at least minAgeDays old, mostly in one of the analyzer's languages, not excluded and
+     * not named in a hall. Left out, the city is exactly the repos named in the halls.
+     */
+    discover: z
+      .strictObject({
+        /** GitHub's primary-language names the analyzer reads. */
+        languages: z.array(z.string().min(1)).min(1),
+        /** A new repo waits this many days, so a half-started one does not appear at once. */
+        minAgeDays: z.number().int().min(0),
+        /** Repo names under ownerLogin never to show. */
+        exclude: z.array(githubName),
+        /** Hall for discovered repos whose topics match no hall. */
+        defaultHall: z.string(),
+      })
+      .optional(),
   })
   .superRefine((cfg, ctx) => {
+    if (cfg.discover && !cfg.halls.some((h) => h.id === cfg.discover?.defaultHall))
+      ctx.addIssue({
+        code: "custom",
+        message: `no hall ${cfg.discover.defaultHall} for discovery`,
+      });
     const seen = new Set<string>();
     for (const hall of cfg.halls) {
       for (const repo of hall.repos) {

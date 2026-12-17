@@ -21,7 +21,7 @@ Cut order if late: plaza weather first, then hall animation polish. Never cut te
 
 ## Architecture rules
 
-- The repo list is an explicit config file (`config/city.config.json`). Never "all repos of a user".
+- The city is the owner's own public repos, found each run by one written rule (D36), plus the repos named in `config/city.config.json`. The config names team repos, hides repos, marks starter-template code and holds the owner's text, and anything it says wins over discovery. Only the owner's account is searched, never anyone else's.
 - A scheduled GitHub Action runs the pipeline and publishes static JSON. The browser reads only static JSON.
 - Exactly one serverless function, which embeds a pasted job description. Nothing else runs on a server.
 - The GitHub token lives only in Actions secrets. The embedding key lives only in server-side environment variables. Neither ever reaches the client.

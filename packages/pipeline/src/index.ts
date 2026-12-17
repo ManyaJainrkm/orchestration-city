@@ -4,3 +4,4 @@ export * from "./blame.ts";
 export * from "./grammars.ts";
 export * from "./site.ts";
 export * from "./github.ts";
+export * from "./discover.ts";

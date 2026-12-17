@@ -159,7 +159,7 @@ async function auditRepo(repo: RepoConfig, cfg: CityConfig, now: Date): Promise<
     staleAfterDays: cfg.ciStaleAfterDays,
     fetchOk,
   };
-  const ci = computeCiState({ ...ciArgs, configured: repo.ciWorkflows });
+  const ci = computeCiState({ ...ciArgs, configured: repo.ciWorkflows ?? [] });
   const ciAllWorkflows = computeCiState({ ...ciArgs, configured: tree.workflows });
 
   // Activity in the window, and the owner's linked commit emails (memory only).
@@ -352,7 +352,7 @@ function report(audits: RepoAudit[], now: Date): string {
       }`,
     );
     L.push(
-      `- Workflow files: ${a.tree.workflows.map((w) => `\`${w}\``).join(", ") || "none"}; configured as CI: ${a.repo.ciWorkflows.map((w) => `\`${w}\``).join(", ") || "none"}`,
+      `- Workflow files: ${a.tree.workflows.map((w) => `\`${w}\``).join(", ") || "none"}; configured as CI: ${(a.repo.ciWorkflows ?? []).map((w) => `\`${w}\``).join(", ") || "none"}`,
     );
     L.push(
       `- Commits on the default branch in the last 30 days: ${a.commits30d} (owner: ${a.myCommits30d})`,

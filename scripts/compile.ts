@@ -13,15 +13,15 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { canonicalJson, compile } from "@orchestration-city/compiler";
-import { fetchDaily, github, scoreContext } from "@orchestration-city/pipeline";
 import {
-  CityConfig,
-  CodebaseIR,
-  ScoreContext,
-  type HallConfig,
-  type RepoConfig,
-  type Score,
-} from "@orchestration-city/schema";
+  fetchDaily,
+  github,
+  scoreContext,
+  type ResolvedHall,
+  type ResolvedRepo,
+} from "@orchestration-city/pipeline";
+import { CodebaseIR, ScoreContext, type Score } from "@orchestration-city/schema";
+import { readResolved } from "./resolved.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const { values: args } = parseArgs({
@@ -43,14 +43,12 @@ async function compileAll(): Promise<void> {
   const token = process.env.REPO_READ_TOKEN;
   if (!token) throw new Error("REPO_READ_TOKEN is not set. Use a read-only GitHub token.");
   const gh = github(token, "orchestration-city-compile");
-  const cfg = CityConfig.parse(
-    JSON.parse(readFileSync(join(ROOT, "config/city.config.json"), "utf8")),
-  );
+  const cfg = readResolved();
   const now = new Date();
   mkdirSync(join(ROOT, ".cache/score"), { recursive: true });
   const rows: string[] = [];
 
-  const contextFor = async (repo: RepoConfig, hall: HallConfig): Promise<ScoreContext> => {
+  const contextFor = async (repo: ResolvedRepo, hall: ResolvedHall): Promise<ScoreContext> => {
     const daily = await fetchDaily(gh, repo, {
       now,
       windowDays: cfg.activityWindowDays,
@@ -82,7 +80,7 @@ async function compileAll(): Promise<void> {
   for (const r of rows) console.log(r);
 }
 
-function row(repo: RepoConfig, ctx: ScoreContext, s: Score): string {
+function row(repo: ResolvedRepo, ctx: ScoreContext, s: Score): string {
   const count = (role: string) => s.phrases.filter((p) => p.role === role).length;
   const devices = new Map<string, number>();
   for (const p of s.phrases) for (const d of p.devices) devices.set(d, (devices.get(d) ?? 0) + 1);

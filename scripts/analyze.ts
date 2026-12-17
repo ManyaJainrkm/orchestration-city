@@ -1,13 +1,14 @@
 /**
- * Runs the analyzer on every included repo in config/city.config.json and reports, per repo,
- * how many files were analyzed, failed (by reason) and skipped (by reason).
+ * Resolves the city's repos (config plus discovery, D36), writes the resolved config for the
+ * later steps, then runs the analyzer on every included repo and reports, per repo, how many
+ * files were analyzed, failed (by reason) and skipped (by reason).
  *
  * Usage: REPO_READ_TOKEN=... pnpm analyze:repos
  * IR files go to .cache/ir/ (generated data is never committed). Commit emails stay in memory.
  * Repos are bare clones: nothing is checked out, installed or run.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -17,12 +18,15 @@ import {
   type RepoFile,
 } from "@orchestration-city/analyzer";
 import {
+  github,
   loadPinnedParsers,
   ownerLines,
   parseNextLink,
   parserVersion,
+  resolveConfig,
 } from "@orchestration-city/pipeline";
-import { CityConfig, CodebaseIR, type RepoConfig } from "@orchestration-city/schema";
+import { CodebaseIR, type RepoConfig } from "@orchestration-city/schema";
+import { readConfig, writeResolved } from "./resolved.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const CACHE = join(ROOT, ".cache");
@@ -114,12 +118,15 @@ function count<T extends string>(items: T[]): string {
 }
 
 async function main() {
-  const cfg = CityConfig.parse(
-    JSON.parse(readFileSync(join(ROOT, "config/city.config.json"), "utf8")),
+  const { config: cfg, report: found } = await resolveConfig(
+    github(token ?? "", "orchestration-city-analyze"),
+    readConfig(),
+    new Date(),
   );
-  const parsers = await loadPinnedParsers();
   mkdirSync(join(CACHE, "ir"), { recursive: true });
-  const report: string[] = [`parser version ${parserVersion()}`, ""];
+  writeResolved(cfg);
+  const parsers = await loadPinnedParsers();
+  const report: string[] = [...found, "", `parser version ${parserVersion()}`, ""];
 
   for (const repo of cfg.halls.flatMap((h) => h.repos).filter((r) => r.included)) {
     const label = `${repo.owner}/${repo.name}`;
