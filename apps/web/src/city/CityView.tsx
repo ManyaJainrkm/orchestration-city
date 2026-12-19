@@ -9,16 +9,19 @@ import type { City } from "@orchestration-city/schema";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PerspectiveCamera, Vector3 } from "three";
-import { type Lot, plazaLayout, unstack } from "./layout.ts";
+import { CAMERA, keepInside, type Lot, plazaLayout, unstack } from "./layout.ts";
 import { PixelPass } from "./PixelPass.tsx";
 import { Plaza } from "./Plaza.tsx";
 
 /** Internal frame height in pixels. Tuned on a phone; see the frame-rate check. */
 const INTERNAL_HEIGHT = 270;
-const CAMERA = { position: new Vector3(0, 58, 108), target: new Vector3(0, 15, -24), fov: 40 };
 
-/** The narrowest the view may get across, in degrees: enough for the ring of repo buildings. */
-const MIN_HORIZONTAL_FOV = 34;
+/**
+ * The narrowest the view may get across, in degrees. The repo buildings reach about 20
+ * degrees left of the view's centre, and their signs run on to the right of that, so a
+ * phone held upright still shows every sign whole.
+ */
+const MIN_HORIZONTAL_FOV = 48;
 
 /** Vertical field of view: the design's on wide screens, wider on narrow ones. */
 export function fovFor(aspect: number): number {
@@ -45,7 +48,7 @@ interface Pin {
   top: number;
 }
 
-/** Points the camera, then reports where each awning lands on screen, in CSS pixels. */
+/** Points the camera, then reports where each building's sign lands on screen, in CSS pixels. */
 function Rig({ lots, onPins }: { lots: Lot[]; onPins: (pins: Pin[]) => void }) {
   const { camera, size, invalidate } = useThree();
   useLayoutEffect(() => {
@@ -54,13 +57,14 @@ function Rig({ lots, onPins }: { lots: Lot[]; onPins: (pins: Pin[]) => void }) {
       camera.fov = fovFor(camera.aspect);
       camera.updateProjectionMatrix();
     }
-    camera.position.copy(CAMERA.position);
-    camera.lookAt(CAMERA.target);
+    camera.position.set(...CAMERA.position);
+    camera.lookAt(...CAMERA.target);
     camera.updateMatrixWorld();
     onPins(
       lots.map((lot) => {
-        // The middle of the awning, in front of the building, turned with it.
-        const local = new Vector3(0, 4.4, 9 / 2 + 1.6).applyAxisAngle(
+        // The top of the building's front, just under the roof, turned with it. Heights
+        // differ from building to building, which spreads the signs apart on screen.
+        const local = new Vector3(0, 4.2 + lot.storeys * 3.2 - 1.2, 9 / 2 + 0.5).applyAxisAngle(
           new Vector3(0, 1, 0),
           lot.rotY,
         );
@@ -142,12 +146,24 @@ export default function CityView({ city }: { city: City }) {
   const [pins, setPins] = useState<Pin[]>([]);
   const signs = useRef<HTMLUListElement>(null);
 
-  // Signs are placed by projection, so two can land on each other: measure, then nudge down.
+  // Signs are placed by projection, so one can run past the frame's edge and two can land
+  // on each other: measure, slide each inside the frame, then nudge overlaps down.
   useLayoutEffect(() => {
-    const items = [...(signs.current?.children ?? [])] as HTMLElement[];
-    items.forEach((el) => (el.style.marginTop = "0px"));
-    const shift = unstack(items.map((el) => (el.firstElementChild ?? el).getBoundingClientRect()));
-    items.forEach((el, i) => (el.style.marginTop = `${String(shift[i] ?? 0)}px`));
+    const list = signs.current;
+    if (!list) return;
+    const items = [...list.children] as HTMLElement[];
+    items.forEach((el) => (el.style.margin = "0px"));
+    const frame = list.getBoundingClientRect();
+    const boxes = items.map((el) => {
+      const r = (el.firstElementChild ?? el).getBoundingClientRect();
+      const dx = keepInside(r, frame.left, frame.right);
+      return { left: r.left + dx, right: r.right + dx, top: r.top, bottom: r.bottom, dx };
+    });
+    const shift = unstack(boxes);
+    items.forEach((el, i) => {
+      el.style.marginLeft = `${String(boxes[i]?.dx ?? 0)}px`;
+      el.style.marginTop = `${String(shift[i] ?? 0)}px`;
+    });
   }, [pins]);
   const [webgl] = useState(hasWebgl2);
   const perf = new URLSearchParams(location.search).has("perf");
