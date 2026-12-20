@@ -136,6 +136,18 @@ main,
   border-radius: 6px;
   padding: 0.2rem 0.6rem;
 }
+.section-note {
+  max-width: 44rem;
+  margin: -0.25rem 0 0.75rem;
+  color: var(--muted);
+}
+.upstream {
+  margin: 0.4rem 0 0;
+  overflow-wrap: anywhere;
+}
+.commits {
+  font-size: 0.85rem;
+}
 .summary {
   margin: 0.6rem 0;
 }
@@ -253,10 +265,13 @@ tbody th {
   place-items: center;
   background: #2b2350;
   border-radius: 6px;
-  overflow: hidden;
+  overflow: clip;
 }
 .city .frame {
   position: relative;
+  /* Signs for halls off to the side sit outside the frame; clip them, so nothing can scroll
+     the view sideways when a control inside it takes focus. */
+  overflow: clip;
 }
 .city canvas {
   image-rendering: pixelated;
@@ -272,14 +287,16 @@ tbody th {
 .city .signs li {
   position: absolute;
   transform: translate(-50%, -50%);
+  opacity: 0.88;
+  transition: opacity 0.4s;
 }
 .city .signs a,
 .city .signs span {
   pointer-events: auto;
   display: inline-block;
-  padding: 0.1rem 0.45rem;
+  padding: 0.05rem 0.35rem;
   font:
-    600 0.78rem/1.3 ui-monospace,
+    600 0.68rem/1.25 ui-monospace,
     "SF Mono",
     Menlo,
     monospace;
@@ -293,6 +310,12 @@ tbody th {
 .city .signs span.frosted {
   color: #1f1a2e;
   background: #b8c4d6;
+}
+/* A sign whose building is hidden behind another stays in the page for the keyboard and
+   screen readers, and shows only while it has focus. */
+.city .signs li.behind:not(:focus-within) {
+  opacity: 0;
+  pointer-events: none;
 }
 .city .signs a:hover {
   background: #1f1a2e;
@@ -312,6 +335,424 @@ tbody th {
   color: #fff1b8;
   background: #1f1a2e;
 }
+.city .frame {
+  touch-action: none;
+  cursor: grab;
+}
+.city .frame:active {
+  cursor: grabbing;
+}
+.city .frame:focus-visible {
+  outline: 3px solid #ffc45a;
+  outline-offset: 2px;
+}
+/* Walking in through a hall's gates: the city fades to the hall's dusk colour. */
+.city .entering {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  font:
+    600 1rem ui-monospace,
+    monospace;
+  letter-spacing: 0.08em;
+  color: #ffc45a;
+  background: #1f1a2e;
+  animation: enter-fade 0.45s ease-in both;
+}
+@keyframes enter-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .city .entering {
+    animation: none;
+  }
+}
+/* The halls panel: a small retro board in the corner, the nearest halls and the way to each. */
+.city .ways {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  width: min(17rem, 46%);
+  padding: 0.35rem;
+  font:
+    600 0.72rem/1.3 ui-monospace,
+    "SF Mono",
+    Menlo,
+    monospace;
+  color: #fff1b8;
+  background: rgb(31 26 46 / 88%);
+  border: 2px solid #1f1a2e;
+  box-shadow: inset 0 0 0 1px #c9963a;
+  cursor: default;
+}
+.city .ways-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 0.25rem;
+}
+.city .ways .plan-open {
+  padding: 0.05rem 0.3rem;
+  font-size: 0.62rem;
+  color: #ffc45a;
+  background: none;
+}
+.city kbd {
+  padding: 0 0.2rem;
+  font: inherit;
+  color: #1f1a2e;
+  background: #fff1b8;
+  border-radius: 2px;
+}
+.city .ways h2 {
+  margin: 0 0 0 0.2rem;
+  font: inherit;
+  font-size: 0.66rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #ffc45a;
+}
+.city .ways ol {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.city .ways li[hidden] {
+  display: none;
+}
+.city .ways button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 0;
+}
+.city .ways li button {
+  display: grid;
+  grid-template-columns: 1.3rem 1fr auto;
+  grid-template-areas:
+    "arrow name go"
+    "arrow way go";
+  align-items: center;
+  column-gap: 0.4rem;
+  width: 100%;
+  padding: 0.2rem 0.3rem;
+  text-align: left;
+  background: rgb(255 241 184 / 6%);
+}
+.city .ways .arrow {
+  grid-area: arrow;
+  display: grid;
+  place-items: center;
+  height: 1.3rem;
+  font-size: 0.9rem;
+  color: #1f1a2e;
+  background: #ffc45a;
+}
+.city .ways .name {
+  grid-area: name;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.city .ways .way {
+  grid-area: way;
+  font-weight: 500;
+  font-size: 0.64rem;
+  color: #c8b8e6;
+}
+.city .ways .go {
+  grid-area: go;
+  padding: 0.05rem 0.35rem;
+  font-size: 0.64rem;
+  color: #fff1b8;
+  background: #a8324a;
+  border: 1px solid #1f1a2e;
+}
+.city .ways button.frosted .arrow {
+  background: #b8c4d6;
+}
+.city .ways li button:hover,
+.city .ways li button:focus-visible {
+  background: rgb(168 50 74 / 55%);
+}
+.city .ways button:focus-visible {
+  outline: 2px solid #ffc45a;
+  outline-offset: 1px;
+}
+.city .ways .more {
+  display: block;
+  margin: 0.3rem 0 0 auto;
+  padding: 0.05rem 0.3rem;
+  font-size: 0.64rem;
+  color: #ffc45a;
+  background: none;
+  text-decoration: underline;
+}
+/* The corner map: turns with the visitor, who stands in the middle facing up. */
+.city .map {
+  position: absolute;
+  right: 0.6rem;
+  bottom: 0.6rem;
+  width: 160px;
+  height: 160px;
+  image-rendering: pixelated;
+  border: 2px solid #1f1a2e;
+  box-shadow: inset 0 0 0 1px #c9963a;
+  outline: 1px solid #c9963a;
+  outline-offset: -3px;
+  pointer-events: none;
+}
+/* The city plan: every hall on one page, numbered on the map and in the list. */
+.city .plan {
+  position: absolute;
+  inset: 4%;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  font:
+    600 0.74rem/1.35 ui-monospace,
+    "SF Mono",
+    Menlo,
+    monospace;
+  color: #fff1b8;
+  background: rgb(31 26 46 / 96%);
+  border: 2px solid #1f1a2e;
+  box-shadow: inset 0 0 0 1px #c9963a;
+  cursor: default;
+}
+.city .plan:focus {
+  outline: none;
+}
+.city .plan button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.city .plan button:focus-visible {
+  outline: 2px solid #ffc45a;
+  outline-offset: 1px;
+}
+.city .plan-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.city .plan h2 {
+  margin: 0;
+  font: inherit;
+  font-size: 0.8rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #ffc45a;
+}
+.city .plan-head button {
+  font-size: 0.66rem;
+  color: #ffc45a;
+}
+.city .plan-body {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.8rem;
+  min-height: 0;
+}
+.city .plan-map {
+  position: relative;
+  height: 100%;
+  aspect-ratio: 1;
+  max-width: 60vw;
+}
+.city .plan-map canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  border: 2px solid #1f1a2e;
+  outline: 1px solid #c9963a;
+}
+.city .plan .pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-width: 1.3rem;
+  height: 1.3rem;
+  padding: 0 0.2rem;
+  font-size: 0.66rem;
+  color: #1f1a2e;
+  background: #ffc45a;
+  border: 2px solid #1f1a2e;
+}
+.city .plan .pin.frosted {
+  background: #b8c4d6;
+}
+.city .plan .pin.picked,
+.city .plan .pin:hover {
+  color: #fff1b8;
+  background: #a8324a;
+  z-index: 1;
+}
+.city .plan-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.city .plan-list button {
+  display: grid;
+  grid-template-columns: 1.5rem 1fr;
+  grid-template-areas:
+    "num name"
+    "num way";
+  column-gap: 0.5rem;
+  width: 100%;
+  padding: 0.25rem 0.3rem;
+  text-align: left;
+  background: rgb(255 241 184 / 6%);
+}
+.city .plan-list button.picked,
+.city .plan-list button:hover {
+  background: rgb(168 50 74 / 55%);
+}
+.city .plan-list .num {
+  grid-area: num;
+  display: grid;
+  place-items: center;
+  height: 1.5rem;
+  color: #1f1a2e;
+  background: #ffc45a;
+}
+.city .plan-list .num.frosted {
+  background: #b8c4d6;
+}
+.city .plan-list .name {
+  grid-area: name;
+}
+.city .plan-list .way {
+  grid-area: way;
+  font-weight: 500;
+  font-size: 0.66rem;
+  color: #c8b8e6;
+}
+.city .legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0.4rem 0 0;
+  list-style: none;
+  font-weight: 500;
+  font-size: 0.66rem;
+  color: #c8b8e6;
+  border-top: 1px solid rgb(201 150 58 / 40%);
+}
+.city .legend i {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.25rem;
+  vertical-align: -0.1rem;
+  border: 1px solid #1f1a2e;
+}
+.city .legend .hall {
+  background: #ffc45a;
+}
+.city .legend .classified {
+  background: #b8c4d6;
+}
+.city .legend .conservatoire {
+  background: #d0704e;
+}
+.city .legend .bandstand {
+  background: #6fbf73;
+}
+.city .legend .gates {
+  width: 0.45rem;
+  height: 0.45rem;
+  background: #a8324a;
+}
+.city .legend .you {
+  border: 0;
+  background: #fff1b8;
+  clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%);
+}
+.city .legend .water {
+  background: #4a8fd0;
+}
+@media (max-width: 640px) {
+  .city .plan {
+    inset: 2%;
+    overflow-y: auto;
+  }
+  .city .plan-body {
+    grid-template-columns: 1fr;
+  }
+  .city .plan-map {
+    width: 100%;
+    height: auto;
+    max-width: none;
+  }
+}
+/* Quick travel: a short dip to dusk while the visitor is carried to the gates. */
+.city .travel {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  background: #1f1a2e;
+  pointer-events: none;
+  animation: travel-dip 0.6s ease-in-out both;
+}
+@keyframes travel-dip {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  40%,
+  55% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .city .travel {
+    display: none;
+  }
+}
+/* How to walk, shown until the visitor first moves, as in the storyboard's second frame. */
+.city .walk-hint {
+  position: absolute;
+  left: 0.6rem;
+  bottom: 0.6rem;
+  margin: 0;
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.35rem 0.55rem;
+  font:
+    600 0.72rem/1.4 ui-monospace,
+    monospace;
+  color: #fff1b8;
+  background: rgb(31 26 46 / 80%);
+  border: 2px solid #1f1a2e;
+  pointer-events: none;
+}
+.city .walk-hint kbd {
+  display: inline-block;
+  min-width: 1.2em;
+  margin-right: 0.15rem;
+  text-align: center;
+  color: #1f1a2e;
+  background: #fff1b8;
+  border-radius: 2px;
+}
 .city-fallback {
   color: #fbf3ea;
   padding: 1rem;
@@ -320,6 +761,14 @@ tbody th {
   color: var(--muted);
 }
 @media (max-width: 480px) {
+  .city .map {
+    width: 104px;
+    height: 104px;
+  }
+  .city .ways {
+    width: 62%;
+    font-size: 0.62rem;
+  }
   .city .signs a,
   .city .signs span {
     font-size: 0.62rem;

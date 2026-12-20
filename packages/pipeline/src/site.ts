@@ -4,13 +4,16 @@
  */
 import { foldedNodes, readingOrder } from "@orchestration-city/compiler";
 import {
+  ForkNote,
   RepoCard,
+  RepoNote,
   type CodebaseIR,
   type EvidenceSymbol,
   type RepoConfig,
   type SiteCi,
 } from "@orchestration-city/schema";
 import type { CiResult } from "./ci-state.ts";
+import type { NoteFacts } from "./github.ts";
 
 /** What changes daily without a commit: fetched by the pipeline, passed in here. */
 export interface DailyFacts {
@@ -139,4 +142,37 @@ export function siteCi(ci: CiResult): SiteCi {
     case "stale-unknown":
       return { state: "stale-unknown", reason: need(ci.reason, "reason") };
   }
+}
+
+/**
+ * A Conservatoire room from GitHub's facts, or null when the owner has no commits on its
+ * default branch: then it is not her work to show (checklist 3.3).
+ */
+export function repoNote(repo: { owner: string; name: string }, facts: NoteFacts): RepoNote | null {
+  if (facts.ownerCommits.length === 0) return null;
+  return RepoNote.parse({
+    owner: repo.owner,
+    name: repo.name,
+    description: facts.description,
+    languages: facts.languages,
+    ci: siteCi(facts.ci),
+    ownerCommits: [...facts.ownerCommits].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)),
+    allCommits: facts.allCommits,
+  });
+}
+
+/** A fork on the bandstand, or null when it has no commits of the owner's or no upstream. */
+export function forkNote(repo: { owner: string; name: string }, facts: NoteFacts): ForkNote | null {
+  const note = repoNote(repo, facts);
+  if (!note || !facts.upstream) return null;
+  return ForkNote.parse({ ...note, upstream: facts.upstream });
+}
+
+/** Rooms and forks in the order they are shown: most of the owner's commits first. */
+export function byOwnerCommits<T extends RepoNote>(notes: readonly T[]): T[] {
+  return [...notes].sort(
+    (a, b) =>
+      b.ownerCommits.length - a.ownerCommits.length ||
+      (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1),
+  );
 }

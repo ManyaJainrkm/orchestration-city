@@ -76,4 +76,10 @@ describe("parseRoute", () => {
     expect(parseRoute("#/city")).toEqual({ view: "city" });
     expect(parseRoute("#/city/x")).toEqual({ view: "list" });
   });
+
+  it("opens the list at the Conservatoire or the bandstand", () => {
+    expect(parseRoute("#/conservatoire")).toEqual({ view: "list", section: "conservatoire" });
+    expect(parseRoute("#/bandstand")).toEqual({ view: "list", section: "bandstand" });
+    expect(parseRoute("#/bandstand/x")).toEqual({ view: "list" });
+  });
 });

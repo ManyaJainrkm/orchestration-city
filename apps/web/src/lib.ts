@@ -22,6 +22,10 @@ export function permalink(
   return `${repoUrl(r)}/blob/${r.commit}/${enc(path)}#L${String(e.lines.start)}-L${String(e.lines.end)}`;
 }
 
+/** A commit on GitHub, from its hash; the Conservatoire and the bandstand link to these. */
+export const commitUrl = (r: Pick<RepoCard, "owner" | "name">, hash: string) =>
+  `${repoUrl(r)}/commit/${hash}`;
+
 export const runUrl = (r: Pick<RepoCard, "owner" | "name">, runId: number) =>
   `${repoUrl(r)}/actions/runs/${String(runId)}`;
 
@@ -110,12 +114,19 @@ export const plural = (n: number, one: string, many = `${one}s`) =>
 export const daysBetween = (from: string, to: Date) =>
   Math.floor((to.getTime() - new Date(from).getTime()) / 86_400_000);
 
-/** Route from the location hash: the list, one repo's Evidence Mode, or the plaza. */
+/**
+ * Route from the location hash: the list (scrolled to the Conservatoire or the bandstand
+ * when the visitor walked into one), one repo's Evidence Mode, or the plaza.
+ */
 export type Route =
-  { view: "list" } | { view: "evidence"; owner: string; name: string } | { view: "city" };
+  | { view: "list"; section?: "conservatoire" | "bandstand" }
+  | { view: "evidence"; owner: string; name: string }
+  | { view: "city" };
 
 export function parseRoute(hash: string): Route {
   if (hash === "#/city") return { view: "city" };
+  if (hash === "#/conservatoire" || hash === "#/bandstand")
+    return { view: "list", section: hash === "#/bandstand" ? "bandstand" : "conservatoire" };
   const m = /^#\/repo\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/.exec(hash);
   return m?.[1] && m[2] ? { view: "evidence", owner: m[1], name: m[2] } : { view: "list" };
 }

@@ -6,7 +6,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { asResolved, type ResolvedConfig } from "@orchestration-city/pipeline";
+import { asResolved, type ResolvedConfig, type Room } from "@orchestration-city/pipeline";
 import { CityConfig } from "@orchestration-city/schema";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -30,5 +30,22 @@ export function readResolved(offline = false): ResolvedConfig {
     throw new Error(`no ${RESOLVED_PATH}; run pnpm analyze:repos first`);
   }
   // Parsed by the config schema, then filled: every entry written by writeResolved has CI.
-  return asResolved(CityConfig.parse(JSON.parse(readFileSync(RESOLVED_PATH, "utf8"))));
+  const json = JSON.parse(readFileSync(RESOLVED_PATH, "utf8")) as { rooms?: unknown };
+  return { ...asResolved(CityConfig.parse(json)), rooms: parseRooms(json.rooms) };
+}
+
+/** The Conservatoire rooms and bandstand forks discovery found, checked field by field. */
+function parseRooms(value: unknown): Room[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw new Error("resolved rooms is not a list");
+  return value.map((r: unknown, i) => {
+    const { owner, name, place } = (r ?? {}) as Record<string, unknown>;
+    if (
+      typeof owner !== "string" ||
+      typeof name !== "string" ||
+      (place !== "conservatoire" && place !== "bandstand")
+    )
+      throw new Error(`resolved room ${String(i)} is malformed`);
+    return { owner, name, place };
+  });
 }

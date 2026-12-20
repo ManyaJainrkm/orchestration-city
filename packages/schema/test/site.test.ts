@@ -53,6 +53,8 @@ function city(repo: unknown) {
     siteVersion: 1,
     halls: [{ id: "ai-agents", title: "AI and Agents", repos: [repo] }],
     classified: [{ id: "safexpress-internship", plaqueText: null }],
+    conservatoire: [],
+    bandstand: [],
   };
 }
 
@@ -60,6 +62,45 @@ function problems(value: unknown): string[] {
   const result = City.safeParse(value);
   return result.success ? [] : result.error.issues.map((i) => i.message);
 }
+
+function note(extra: Record<string, unknown> = {}) {
+  return {
+    owner: "ManyaJainrkm",
+    name: "NIUA-frontend",
+    description: null,
+    languages: ["CSS", "HTML"],
+    ci: { state: "no-ci" },
+    ownerCommits: [{ commit: "b".repeat(40), at: "2025-03-12T10:00:00Z" }],
+    allCommits: 1,
+    ...extra,
+  };
+}
+
+describe("Conservatoire and bandstand notes", () => {
+  it("accepts a room and a fork with the owner's commits", () => {
+    const fork = note({
+      name: "UPYOG-Setup-DevOps",
+      upstream: { owner: "upyog", name: "UPYOG-Setup-DevOps" },
+    });
+    expect(problems({ ...city(validRepo()), conservatoire: [note()], bandstand: [fork] })).toEqual(
+      [],
+    );
+  });
+
+  it("rejects a note without any commit of the owner's, or a fork without its upstream", () => {
+    expect(
+      problems({ ...city(validRepo()), conservatoire: [note({ ownerCommits: [] })] }),
+    ).not.toEqual([]);
+    expect(problems({ ...city(validRepo()), bandstand: [note()] })).not.toEqual([]);
+  });
+
+  it("carries no commit messages", () => {
+    const commits = [{ commit: "b".repeat(40), at: "2025-03-12T10:00:00Z", message: "x" }];
+    expect(
+      problems({ ...city(validRepo()), conservatoire: [note({ ownerCommits: commits })] }),
+    ).not.toEqual([]);
+  });
+});
 
 describe("City", () => {
   it("accepts consistent site data", () => {

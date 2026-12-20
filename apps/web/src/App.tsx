@@ -21,8 +21,16 @@ export function App() {
     return () => removeEventListener("hashchange", onHash);
   }, []);
 
-  // Move focus to the new view's heading, so keyboard and screen reader users land there.
+  // Move focus to the new view's heading, so keyboard and screen reader users land there:
+  // walking into the Conservatoire or the bandstand lands on its section of the list.
   useEffect(() => {
+    const section = route.view === "list" ? route.section : undefined;
+    const heading = section ? document.getElementById(section) : null;
+    if (heading) {
+      heading.focus();
+      heading.scrollIntoView();
+      return;
+    }
     document.querySelector<HTMLElement>("main h1, main h2")?.focus();
     scrollTo(0, 0);
   }, [route, site]);

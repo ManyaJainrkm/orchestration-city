@@ -131,6 +131,31 @@ export const RepoCard = z.strictObject({
 });
 export type RepoCard = z.infer<typeof RepoCard>;
 
+/**
+ * A repo shown from its GitHub facts alone, not analyzed: a room in the Conservatoire,
+ * or a fork on the bandstand. Only what GitHub states, nothing inferred.
+ */
+export const RepoNote = z.strictObject({
+  owner: GithubName,
+  name: GithubName,
+  /** GitHub's description, as the owner wrote it there. null when there is none. */
+  description: z.string().min(1).max(350).nullable(),
+  /** GitHub's language list, largest first. Empty when GitHub finds none. */
+  languages: z.array(z.string().min(1)),
+  ci: SiteCi,
+  /** The owner's commits on the default branch, newest first: hash and date only. */
+  ownerCommits: z.array(z.strictObject({ commit: Commit, at: Instant })).min(1),
+  /** Every commit on the default branch, by anyone, so "4 of 7" can be shown. */
+  allCommits: Count,
+});
+export type RepoNote = z.infer<typeof RepoNote>;
+
+/** A fork on the bandstand: the owner "contributed to" the repo it was forked from. */
+export const ForkNote = RepoNote.extend({
+  upstream: z.strictObject({ owner: GithubName, name: GithubName }),
+});
+export type ForkNote = z.infer<typeof ForkNote>;
+
 export const City = z
   .strictObject({
     siteVersion: z.literal(1),
@@ -149,6 +174,10 @@ export const City = z
         plaqueText: z.string().min(1).nullable(),
       }),
     ),
+    /** The owner's other public repos: one room each. */
+    conservatoire: z.array(RepoNote),
+    /** Forks where the owner has commits: "contributed to" the repo it was forked from. */
+    bandstand: z.array(ForkNote),
   })
   .superRefine((city, ctx) => {
     const bad = (message: string, path: (string | number)[]) =>

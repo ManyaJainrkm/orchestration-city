@@ -244,13 +244,6 @@
             "symbols": []
           },
           "note": "Found by discovery (D36); named here only for its template code (D19). particles.js is Vincent Garreau's MIT library and main.js and util.js are the HTML5 UP Dimension template, all three unchanged since the first commit. js/animations.js is the owner's."
-        },
-        {
-          "owner": "ManyaJainrkm",
-          "name": "setu",
-          "ownership": "own",
-          "included": false,
-          "note": "Left out of the hall (D17): git blame credits none of its analyzable lines to the owner. Its Pages deploy is not CI."
         }
       ]
     }
@@ -264,6 +257,10 @@
   "classified": [
     {
       "id": "safexpress-internship",
+      "plaqueText": null
+    },
+    {
+      "id": "classified-2",
       "plaqueText": null
     }
   ]

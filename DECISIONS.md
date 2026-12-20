@@ -223,3 +223,55 @@ Every real choice: what was picked, the alternatives, and why. Newest decisions 
 - **Rule:** a repo's config may list `sourceFolders`, as repo paths ending in "/". Files under them skip the build-folder check and nothing else: vendored folders, minified and generated files, and the size cap still apply. A named folder that matches no file stops the run, like a template entry (D19). `farmos-autopilot` is named in config as a team repo with `sourceFolders: ["dist/"]`; discovery skips it as a fork. Checked locally on Dec 17: 17 of its functions become the owner's evidence, all in those three features, and none of the teammate's code.
 - **Alternatives:** stop skipping `dist/` everywhere; guess hand-written code from file content; leave the repo out.
 - **Why:** in most repos `dist/` really is build output, so the rule stays and the exception is named per repo, in config, where review sees it. The owner's orchestration for the same hackathon is in four open pull requests on a teammate's repo, `MalaikaKamranKhan/FleetPhoenix`; the city reads main branches only, so it joins as a team repo once they are merged (PLAN 8), not from an unmerged branch.
+
+## D38. A living city at eye level before December 24 (decided, Dec 19; asked for by the owner)
+
+- **Finding:** with plaza steps 1 to 3 live, the owner saw the plaza as "just a picture": a still view from 58 metres up that reads as a cheap cluster of buildings, unlike her stroll storyboard. The page also drew only on demand, so nothing could move.
+- **Rule:** the city redraws every frame and something is always moving (sky, water, light, trees, petals). The default view is at the visitor's eye level, starting from storyboard frame 1, and one fixed walk leads from the canal through the square and up the boulevard into the hall, where the music plays. Her reference images are her own work and are matched as closely as the style allows. The new order and what moves past December 24 are in PLAN 5, "Revised December 19".
+- **Alternatives:** keep the aerial plaza and add stroll mode after launch (PLAN 11 as written); a free-roaming walk now.
+- **Why:** the eye-level walk is the experience the site exists to show, and a visitor judges it in the first seconds. One fixed path gives that experience in the days left, without collision, side streets or the full facade kit that free walking needs. Measured first: on her phone, the continuously redrawn plaza held 58 to 60 fps with a slowest frame of 17 ms, so redrawing every frame fits the budget.
+
+## D39. Repos as concert halls spread through the city, walked into (decided, Dec 19; asked for by the owner)
+
+- **Finding:** the repos stood as tall apartment blocks in a ring round the square, named by labels near their roofs, and only five or so could be seen. The owner asked for halls, not blocks, spread through the city, named at eye level, entered through their gates. She also asked for free walking with the arrow keys, WASD and the mouse, with her own character in view, which replaces D38's one fixed path.
+- **Rule:** each repo is a concert hall after the stroll storyboard's "Repo Hall": its name painted in pixel capitals on a marquee over the doors, from the GitHub data. On the square's side of the canal each hall stands in a small square of its own on the street grid; across the water they line the two streets that leave the bridges. Nothing is built in a hall's approach. Walking in through the open gates opens the repo's page; coming back stands the visitor outside that hall. A classified hall keeps its gates shut. Tests walk from the start to every hall's door and check each name board can be seen from its approach.
+- **Alternatives:** keep the ring of buildings and add a hall interior; floating labels over every hall; one fixed path (D38).
+- **Why:** a recruiter should meet each project as a place, find it without a guide, and read its name without hunting for it. Placing halls by rule keeps the layout testable as repos come and go. Everything the owner asked for, in order, is in docs/checklist.md.
+
+## D40. Every public repo recognised: halls, the Conservatoire and the bandstand (decided, Dec 19; approved by the owner)
+
+- **Finding:** the city showed 10 of the owner's 26 public repos. The rest were left out by D36's rules: written in languages the analyzer cannot read (Kotlin, Java, CSS and PHP, a notebook), forks, or, for `setu`, code git blame credits to no one but an automated coding assistant (D17). On Dec 19, GitHub showed the owner's commits on the default branch of `NIUA-frontend` (79 of 79), `springboot-application` (28 of 29), `CSE535-Project1-ContextMonitor` (4 of 4), `LogisticRegression-Fairness` (1 of 1), `setu` (4 of 7), and of the forks `UPYOG-Setup-DevOps` (14 of 54), `Spring-Boot-Jenkins-CI-CD` (1 of 12) and `farmos-autopilot` (3, already a hall by D37).
+- **Rule:** a repo is a concert hall when the analyzer reads it and git blame credits code in it to the owner; a hall that turns out to have none becomes a room. Every other own public repo becomes a room in the Conservatoire, and every fork goes to the bandstand as "contributed to" its upstream, both only when the owner's login has commits on the default branch. They show GitHub's facts alone: description, languages, CI, the owner's commits as hash and date, and the total commit count (docs/site-data.md). Commit messages are not copied. Archived, private, empty, excluded and too-new repos go nowhere. Config demotes a would-be hall with `discover.conservatoire`, promotes a repo by naming it in a hall, and hides any repo with `exclude`. `setu` leaves the config and becomes a room by rule, replacing D17's `included: false`. Private repos are Classified plaques without names: one per private repo, plaque text null until the owner writes it.
+- **Alternatives:** a hall for every repo; leaving non-analyzable repos out (D36 as it stood); copying commit messages onto the bandstand.
+- **Why:** a recruiter should see all of the owner's work, each piece weighted by what can be shown of it. Halls carry evidence line by line; rooms carry only facts GitHub confirms, so nothing is inferred about code the city cannot read. A fork without her commits is someone else's work and stays out. The schema lines were drafted in docs/all-repos-draft.md and approved as drafted.
+
+## D41. Street life placed by rule, in every direction (decided, Dec 19; asked for by the owner)
+
+- **Finding:** the people, shops and scenes stood only along the quay, the boulevard and the square, where the first views look. A coverage audit (is there a person within 20 m of each 6 m cell of the walkable city?) found 925 of 1,319 cells empty and three whole compass sectors without anyone. The background street grid also stopped 70 m behind the square, though the visitor can walk 130 m, so the view behind the start and the ground behind the quay row were open and bare.
+- **Rule:**
+  - The background grid covers the whole walkable city, lined up with the old grid so no existing block moves.
+  - Every background block gets a ground-floor use from a fixed cycle keyed by its place on the grid: a cafe, bakery or patisserie, florist, bookshop, boutique, bistro, or a home. Neighbours along and across a lane never match. Its lane gets a scene from a second cycle: a busker with listeners, neighbours talking, a flower barrow, a market stall, a dog walker stopped to chat, or a bike rack and someone waiting.
+  - Walkers follow whole lanes, extended block by block while the way stays clear of every building.
+  - The square, the boulevard, the bridge streets and every hall's forecourt have their own scenes. People in scenes take one of 18 looks, chosen by seed, holding what suits what they do.
+  - Everything is chosen from grid numbers and seeds, so the city is the same on every load.
+  - People behind the camera or past 95 m are not drawn, and the others are posed every frame, every second or every fourth by distance.
+  - A test checks every compass sector has blocks far out; the audit is rerun in the game after changes.
+- **Alternatives:** placing scenes by hand around the views being tested; filling the outer ring with trees and open ground; instancing whole repeated street sections.
+- **Why:** hand placement covers only the views someone happened to check, which is how the quay filled up and the back streets stayed empty. Rules keyed to grid places cover every street, vary between neighbours and dress new blocks automatically. Measured after: 5 cells of 1,319 without a person within 20 m, all inside the concert hall's footprint, and 101 shop signs where there were 6. About 830 animated people hold 60 fps on the laptop (median frame 16.7 ms, slowest 18.9 ms). The phone is not measured yet.
+
+## D42. The site's samples are encoded once and committed (decided, Dec 19; approved by the owner)
+
+- **Finding:** the hall needs the 149 string samples the scores use (VSCO 2 Community Edition, CC0, D7). Today they are 234 MB of WAV on the laptop only, about 11 seconds each, while a note lasts at most 2 seconds plus a release of up to 1 second.
+- **Rule:**
+  - A small script cuts each sample to 3.5 seconds with a short fade and encodes it as AAC (`.m4a`), about 8 MB in all. It runs once, on the laptop, with `ffmpeg`, which the owner agreed to install.
+  - The files are committed with a list of checksums and the upstream commit they came from.
+  - The site loads them per section as needed.
+- **Alternatives:** the deploy workflow downloads and encodes the 234 MB each run.
+- **Why:** the daily deploy then downloads nothing, and the site plays the same bytes every day, whatever the runner's `ffmpeg` version. These are third-party CC0 recordings, not pipeline output, so the rule against committing generated data is not about them.
+
+## D43. The audio clock is the transport; no Tone.js (decided, Dec 19; approved by the owner)
+
+- **Finding:** PLAN 4.8 and D30 planned Tone.js for its shared transport, but the trigger plan (D30) already schedules Web Audio directly.
+- **Rule:** the hall schedules the trigger plan on `AudioContext.currentTime`, with a lookahead window, pause, volume and mute, and a low-pass filter for the door. Each frame, the stage reads the clock, subtracts the output latency and finds the notes sounding, so a dropped frame never desynchronizes it (PLAN 4.8). If time runs short, the hall is cut in this order: the balconies and chandelier, then the players' bowing. The music, the controls, the Evidence links and the sync gate are never cut (hall decision C, PLAN 5).
+- **Alternatives:** Tone.js's Transport and samplers.
+- **Why:** it keeps PLAN 4.8's principle, that visuals pull from the clock, without a dependency, and the hall chunk stays smaller. The cost is about 100 lines of scheduling code, covered by tests.

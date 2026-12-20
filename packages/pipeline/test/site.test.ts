@@ -1,7 +1,18 @@
 import { City, type RepoConfig } from "@orchestration-city/schema";
 import { describe, expect, it } from "vitest";
 import { buildIR } from "../../compiler/test/build-ir.ts";
-import { codeTotals, evidence, permille, repoCard, siteCi, type DailyFacts } from "../src/site.ts";
+import {
+  byOwnerCommits,
+  codeTotals,
+  evidence,
+  forkNote,
+  permille,
+  repoCard,
+  repoNote,
+  siteCi,
+  type DailyFacts,
+} from "../src/site.ts";
+import type { NoteFacts } from "../src/github.ts";
 
 const repo: RepoConfig = {
   owner: "O",
@@ -115,6 +126,8 @@ describe("repoCard", () => {
       siteVersion: 1,
       halls: [{ id: "h", title: "H", repos: [card] }],
       classified: [],
+      conservatoire: [],
+      bandstand: [],
     };
     expect(City.safeParse(city).success).toBe(true);
   });
@@ -129,7 +142,58 @@ describe("repoCard", () => {
       siteVersion: 1,
       halls: [{ id: "h", title: "H", repos: [card] }],
       classified: [],
+      conservatoire: [],
+      bandstand: [],
     };
     expect(City.safeParse(city).success).toBe(false);
+  });
+});
+
+describe("Conservatoire and bandstand notes", () => {
+  const facts = (extra: Partial<NoteFacts> = {}): NoteFacts => ({
+    description: "A course project",
+    languages: ["Kotlin"],
+    upstream: null,
+    ownerCommits: [
+      { commit: "a".repeat(40), at: "2026-10-01T10:00:00Z" },
+      { commit: "b".repeat(40), at: "2026-10-03T10:00:00Z" },
+    ],
+    allCommits: 3,
+    ci: { state: "no-ci", checkedAt: "2026-12-19T00:00:00Z" },
+    ...extra,
+  });
+  const at = { owner: "ManyaJainrkm", name: "CSE535" };
+
+  it("keeps only what GitHub states, the owner's commits newest first", () => {
+    const note = repoNote(at, facts());
+    expect(note?.ownerCommits.map((c) => c.at)).toEqual([
+      "2026-10-03T10:00:00Z",
+      "2026-10-01T10:00:00Z",
+    ]);
+    expect(note).toMatchObject({
+      description: "A course project",
+      allCommits: 3,
+      ci: { state: "no-ci" },
+    });
+  });
+
+  it("leaves out a repo or fork without the owner's commits, and a fork without its upstream", () => {
+    expect(repoNote(at, facts({ ownerCommits: [] }))).toBeNull();
+    expect(forkNote(at, facts())).toBeNull();
+    const up = { owner: "upyog", name: "UPYOG-Setup-DevOps" };
+    expect(forkNote(at, facts({ upstream: up }))?.upstream).toEqual(up);
+    expect(forkNote(at, facts({ upstream: up, ownerCommits: [] }))).toBeNull();
+  });
+
+  it("orders rooms by the owner's commits, most first", () => {
+    const one = repoNote(
+      { ...at, name: "b" },
+      facts({ ownerCommits: facts().ownerCommits.slice(0, 1) }),
+    );
+    const two = repoNote({ ...at, name: "a" }, facts());
+    expect(byOwnerCommits([one, two].filter((n) => n !== null)).map((n) => n.name)).toEqual([
+      "a",
+      "b",
+    ]);
   });
 });

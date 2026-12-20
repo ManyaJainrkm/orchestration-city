@@ -13,9 +13,9 @@ In priority order. A lower item never takes time from a higher one.
 1. **Analysis pipeline.** File filtering, Tree-sitter parsing (Python, JavaScript, TypeScript only), stable symbol IDs, a call graph with every edge marked `resolved` or `inferred`, entry points (including framework hooks), and a language-neutral codebase IR.
 2. **Score compiler.** Reads only the IR. Deterministic score JSON. Three layers: notes (structure), fullness (30-day commits), tuning (CI health).
 3. **Recruiter layer.** A list view that works with no WebGL and no sound, Evidence Mode, five CI states, and job-description matching that shows evidence and gaps (never a percentage).
-4. **One concert hall** (AI and Agents, E minor, chamber strings, 120 BPM in half-time feel) plus a small sunset plaza with one building per repo.
+4. **One concert hall** (AI and Agents, E minor, chamber strings, 120 BPM in half-time feel) plus a living sunset city seen at eye level (D38, Dec 19). The visitor walks it freely as her own 3D character (D39). Every public repo is recognised: concert halls spread through the city, the Conservatoire and the bandstand (D39, D40). Its streets are populated in every direction, with shops, terraces, a market, musicians and walkers placed by rule (D41).
 
-Out of scope until after December 24: the full city, crowds, buskers, the other two halls, the Finale, the intercom, conductor mode, history replay, live webhooks, npm packaging, more languages, visitor cities (section 10) and La Diva (section 9).
+Out of scope until after December 24: the other two halls, the Finale, the intercom, conductor mode, history replay, live webhooks, npm packaging, more languages, greeting people in the street, boats, visitor cities (section 10) and La Diva (section 9).
 
 The one Dec 24 change for visitor cities: the analyzer and compiler must run in a browser as well as in Node (section 10, "What changes now").
 
@@ -155,7 +155,7 @@ Computed from workflow runs on the default branch, **only for workflows listed i
 If the function fails, matching still runs on tags and keywords and the UI says semantic matching is unavailable.
 
 ### 4.8 Audio and visual sync
-One shared Tone.js Transport. Visuals pull from the Transport position every frame (read time, find which notes are sounding) instead of relying on per-note callbacks, so a dropped frame never desynchronizes the stage. Output latency from the audio context is subtracted. The gate measures the offset between scheduled note time and the frame that shows it.
+One shared transport. Since D43 (Dec 19) that is the audio clock itself, `AudioContext.currentTime`, with no Tone.js. Visuals pull from it every frame (read time, find which notes are sounding) instead of relying on per-note callbacks, so a dropped frame never desynchronizes the stage. Output latency from the audio context is subtracted. The gate measures the offset between scheduled note time and the frame that shows it.
 
 ### 4.9 Untrusted repo content
 Never install, build or run anything from analyzed repos. Clone with LFS smudging off, symlinks skipped, per-file size cap and parse timeout (in a worker), and a per-repo file cap. In the browser, every repo-derived string renders as text only; links are built from config (`https://github.com/<owner>/<repo>/blob/<sha>/<path>#L..`), never taken from repo content.
@@ -175,10 +175,16 @@ All text and controls stay in the DOM at native resolution, so they remain sharp
 **Plaza for December 24** (a slice of the references, not the whole city):
 - Round fountain square in the center; a boulevard axis from the square to the concert hall steps.
 - The hall at the end of the boulevard: domed facade, arched windows, treble-clef banners. Inspired by Paris opera houses, not a replica.
-- One Haussmann-style block per repo ringing the square, with a cafe awning carrying the repo name and CI weather above the roof. The classified building has frosted windows.
+- Superseded on Dec 19 (D39, D40): each repo is a concert hall in a small square of its own or on a bridge street, its name painted on a marquee over the doors and its CI weather above. Smaller repos are rooms in the Conservatoire, forks with her commits stand on the bandstand, and private repos are Classified plaques.
 - A canal with one stone bridge along the front edge. Cheap water shader. It is also where La Diva will rise later.
 - Lamps with bloom, glowing windows, a painted backdrop layer for the distant skyline.
-- Not on December 24: pedestrians, cafe diners, buskers, market stalls, boats.
+- Moved into active scope on December 19 by Manya: 3D pedestrians, cafe diners and a street musician, with the visitor as a 3D figure (docs/checklist.md section 9). Later the same day, on her directive to populate the city in every direction (D41):
+  - the background street grid reaches the edge of the walkable city, so no view ends in open ground;
+  - every background block has a ground floor, a shop of one of six kinds or a home, and a scene in its lane;
+  - the square has a market, two cafe pavilions, sitters, a musician and people at the fountain;
+  - walkers, couples, cyclists and dog walkers use every lane, the boulevard and the bridge streets.
+- Boats stay later.
+- Everything in the city is real 3D geometry: trees, people, the visitor, vehicles, furniture. The pixel look comes from the palette pass, flat shading and outlines, never from sprites or camera-facing cards.
 
 **Hall interior** (from `hall-interior-strings.webp`): proscenium stage with red curtains, a tall arched window showing the sunset skyline behind the stage, a chandelier, side balconies. Each repo is a section seated in an arc, each file is a player (instanced low-poly musicians, a visible cap per section; remaining files sit in a "back desk" that plays as one quiet voice). The visitor enters through a side doorway, which is the door click; the camera then settles in the aisle view of the reference. A static conductor figure and seated audience silhouettes are optional polish. `hall-interior-brass.webp` is the post-launch Products and Hacks hall.
 
@@ -231,6 +237,22 @@ Each stage: tests first, small commits, gate checks run and reported before the 
 - Bug bash, final naming scan with report, README (architecture diagram, setup, limitations, decision log, an empty "AI Disclosure" section for you), demo shot checklist, `[N]` placeholders for all measured metrics.
 
 **Cut order if late:** plaza weather, then hall animation polish. Never cut: tests, gates, list view, Evidence Mode.
+
+### Revised December 19: the last five days (D38)
+Manya, Dec 19: the plaza from above is "just a picture" and reads as a cheap cluster of buildings; the city must be alive and seen from the visitor's own eye level, as in the stroll storyboard. Her reference images are her own original work, so they are matched as closely as the low-poly pixel style allows, not only "adapted". The days from here:
+1. **A living city** (Dec 19 to 20). The scene redraws every frame. Clouds drift, the canal shimmers and its lamp reflections ripple, the fountain sprays, lamps flicker, trees sway, blossom falls. The opening view is storyboard frame 1: low, across the canal, a third of the frame sky.
+2. **The walk** (Dec 20 to 22). One fixed path at eye height from the canal bridge, through the square, up the boulevard to the hall doors: arrow keys or WASD, taps on a phone, drag to look around. Plaza design steps 4 and 5 (nature and street detail) move into this step, because boxes look cheap up close: blossom trees, cafe tables and awnings, benches, flower boxes, railings, the facade kit. Signs stay readable and clickable along the way.
+3. **The hall** (Dec 22 to 24). The walk ends at the doors and carries the visitor into the hall, where the music plays: `docs/hall-design.md`.
+
+Moved past December 24, plainly: the matching benchmark gate (6.3), Playwright with axe, and README polish. The blind listening test and the phone gate stay, because they need Manya more than build time. Free walking replaced the fixed path (D39), and the lanes, pedestrians and street scenes came into scope on December 19 (D41, docs/checklist.md section 9). Still after launch: the corridor into a hall's interior (11.2), greeting people, La Diva.
+
+**Where this stands, evening of December 19.**
+- Step 1, the living city: built and checked in the game.
+- Step 2, the walk: built and checked; free walking replaced the fixed path (D39), and every street is populated (D41). It awaits Manya's review (checklist sections 2, 3 and 9).
+- Step 3, the hall: not started. Her decisions A, B and C in `docs/hall-design.md` were approved as recommended the same evening (D42, D43), so its first step, sound on the site, can begin.
+- Nothing since `cb5cf7d` is committed; commits wait for her OK.
+
+**Cut order for the five days:** hall balconies and chandelier, then players' bowing, then close-up street detail beyond the path. Never cut: motion in the city, the walk to the hall, the music, its controls and the Evidence links.
 
 ---
 
@@ -290,8 +312,8 @@ I can measure the laptop and an emulated phone profile. Real phone numbers need 
 | Cloudflare account, plus the tokens created by you and stored as secrets (I cannot create accounts or keys) | Day 6 |
 | Blind listening test | Days 5 to 6 |
 | Phone test run | Day 9 |
-| Where the reference images came from (made by you with an image tool, or someone else's art), so we know if they can be committed and how to credit them | Before they are committed |
-| Real landmarks in the skyline: yes or no (the design doc says no) | Day 8 |
+| Where the reference images came from (made by you with an image tool, or someone else's art), so we know if they can be committed and how to credit them | Answered Dec 19: her own original work, no copyright issue; match them closely. The portrait-gallery mood image in `references/interiors/` was noted (11.8) as a game screenshot: to confirm with her before anything is taken from it |
+| Real landmarks in the skyline: yes or no (the design doc says no) | Answered Dec 19: yes, as in her references (an Eiffel Tower silhouette in the far skyline) |
 | Visitor cities: when | Answered Dec 14: after Dec 24, first post-launch feature, before La Diva. Analyzer and compiler stay browser-safe from Day 2 (section 10) |
 | Order after Dec 24 of stroll mode and repo concert halls (section 11) against visitor cities (10) and La Diva (9) | Before post-launch work starts |
 | Repo concert halls: keep the domed hall as the themed concert and give each repo building its own concert, or one of the two (11.8) | Answered Dec 17: both |
@@ -299,6 +321,8 @@ I can measure the laptop and an emulated phone profile. Real phone numbers need 
 | GitHub's logo on buildings and signs, as in the storyboards (11.8) | Before 11.6 |
 | FleetPhoenix: her four orchestration pull requests merged by its owner, then it joins as a team repo (D37) | Whenever merged |
 | Card text for `farmos-autopilot` (summary and capabilities) | Before it is featured |
+| Review of the visitor, the people and the populated city (docs/checklist.md section 9; screenshots in `references/progress/populated/`) | Before they are committed |
+| Hall decisions A (where the samples come from), B (no Tone.js) and C (what is cut first), in `docs/hall-design.md` | Answered Dec 19: all three as recommended (D42, D43; C is the cut order in PLAN 5) |
 
 ---
 
@@ -402,11 +426,11 @@ Manya's brief of December 17, in her words: `docs/concert-halls-brief.md`. Story
 **What already exists to build on.** One score per repo with its tempo, every phrase's start, role and symbol, and every note's player, where a player is a file (D26). One shared transport that visuals read every frame (4.8). Evidence Mode, with permalinks pinned to the analyzed commit. The plaza scene and pixel pass (D35), and repo discovery (D36).
 
 ### 11.1 Stroll mode
-- Arrow keys or WASD walk; dragging, or pointer lock with Esc to leave, looks around; on a phone, an on-screen stick and drag. The bird's-eye view stays the default, the reduced-motion view and a one-key way back; the list view stays the route for keyboard and screen-reader visitors.
+- Arrow keys or WASD walk; dragging, or pointer lock with Esc to leave, looks around; on a phone, an on-screen stick and drag. Since D38 (Dec 19) the eye-level view is the default, and since D39 free walking with collision ships on December 24 instead of one fixed path. A still establishing view is the reduced-motion view; the list view stays the route for keyboard and screen-reader visitors.
 - Collision against building footprints from the pure layout functions, so it can be tested without WebGL.
 - Street level needs a facade kit: doors, cornices, balconies with flowers, shop fronts, the canal walk and a garden. From above, boxes are enough; at eye level they are not, which makes this kit most of the work.
 - Moving cameras make pixel art shimmer (R9). Snap the camera to the pixel grid whenever it stops, keep moves smooth, and measure how much shimmer is left while walking.
-- Pedestrians to greet (storyboard 8) come after the halls.
+- Pedestrians, cafe sitters and street musicians are in the city since Dec 19 (D41). Greeting them (storyboard 8) comes after the halls.
 
 ### 11.2 Entering a building
 Walk up to a door and press Enter or click it: the doors open, light spills out, and one continuous camera path carries the visitor down a short corridor into the auditorium while the interior loads (it is lazy, like the plaza). Leaving is always one key or button away and walks back out to the street (brief 12F).
@@ -437,7 +461,7 @@ The repo-level tuning layer stays as it is: detuned only while CI is failing (D2
 ### 11.8 Not adopted as written, and why
 - **Which hall a building opens.** PLAN 4.10 has one hall per theme with repos as sections; the brief gives every repo its own concert. Decided Dec 17: both. The domed hall plays the themed concert, with repos as sections, and each repo building opens its own concert, with modules as sections, built from the same interior kit.
 - **GitHub's logo on buildings and signs** (storyboards). It is another company's trademark, and as building signage it reads as their endorsement. Proposal: a generic code icon with a "View on GitHub" text link.
-- **The Eiffel Tower in the storyboards** is a real landmark, still an open decision (section 8; default: invented skylines).
+- **The Eiffel Tower in the storyboards** is a real landmark. Answered Dec 19 (section 8): include it, as in her references.
 - **"Live" activity.** The site is rebuilt daily from static data, so panels say "as of" their date.
 - **The portrait-gallery mood image** is a screenshot of someone else's game: mood only, nothing copied from it.
 

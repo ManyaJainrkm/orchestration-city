@@ -8,6 +8,7 @@ import {
   isCiWorkflow,
   ownershipFrom,
   resolveConfig,
+  roomFor,
   skipReason,
   withDiscovered,
 } from "../src/index.ts";
@@ -53,6 +54,31 @@ describe("skipReason", () => {
     expect(reason(found("a", { language: "Java" }))).toBe("language");
     expect(reason(found("a", { createdAt: "2026-12-15T12:00:01Z" }))).toBe("too new");
     expect(reason(found("a", { createdAt: "2026-12-14T12:00:00Z" }))).toBeNull();
+  });
+});
+
+describe("roomFor", () => {
+  const place = (r: FoundRepo, rules: typeof RULES & { conservatoire?: string[] } = RULES) =>
+    roomFor(r, skipReason(r, rules, new Set(), "ManyaJainrkm", NOW), rules, NOW);
+
+  it("sends forks to the bandstand and repos the analyzer cannot read to the Conservatoire", () => {
+    expect(place(found("UPYOG-Setup-DevOps", { fork: true, language: "Go" }))).toBe("bandstand");
+    expect(place(found("NIUA-frontend", { language: "CSS" }))).toBe("conservatoire");
+    expect(place(found("Sage-Project"))).toBeNull();
+  });
+
+  it("lets config move a would-be hall into the Conservatoire", () => {
+    expect(place(found("Portfolio"), { ...RULES, conservatoire: ["portfolio"] })).toBe(
+      "conservatoire",
+    );
+  });
+
+  it("shows nothing hidden, archived, private, empty or too new", () => {
+    expect(place(found("Hidden", { language: "Java" }))).toBeNull();
+    expect(place(found("a", { fork: true, archived: true }))).toBeNull();
+    expect(place(found("a", { fork: true, size: 0 }))).toBeNull();
+    expect(place(found("a", { language: null }))).toBeNull();
+    expect(place(found("a", { language: "Java", createdAt: "2026-12-16T00:00:00Z" }))).toBeNull();
   });
 });
 
@@ -280,8 +306,17 @@ describe("resolveConfig", () => {
       ["Portfolio", "own", true, []],
       ["venn-connections", "own", true, []],
     ]);
-    expect(report).toContain("found CSE535-Project1-ContextMonitor: left out (language)");
-    expect(report).toContain("found CIOps: left out (fork)");
+    expect(out.rooms.map((r) => [r.name, r.place])).toEqual([
+      ["CIOps", "bandstand"],
+      ["CSE535-Project1-ContextMonitor", "conservatoire"],
+      ["farmos-autopilot", "bandstand"],
+      ["LogisticRegression-Fairness", "conservatoire"],
+      ["NIUA-frontend", "conservatoire"],
+      ["product-service-jenkins", "conservatoire"],
+      ["UPYOG-Setup-DevOps", "bandstand"],
+    ]);
+    expect(report).toContain("found CSE535-Project1-ContextMonitor: conservatoire (language)");
+    expect(report).toContain("found CIOps: bandstand (fork)");
     expect(report).toContain("found pipeline-nodejs: left out (empty)");
     expect(report).toContain("found setu: left out (named in config)");
     expect(report).toContain("ci ManyaJainrkm/Portfolio: none");

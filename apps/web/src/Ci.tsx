@@ -4,7 +4,13 @@ import { ciText, runUrl } from "./lib.ts";
 const MARK = { good: "✓", bad: "✗", neutral: "•" } as const;
 
 /** CI state as text with a mark, so it never depends on colour alone. */
-export function Ci({ repo, detail = false }: { repo: RepoCard; detail?: boolean }) {
+export function Ci({
+  repo,
+  detail = false,
+}: {
+  repo: Pick<RepoCard, "owner" | "name" | "ci">;
+  detail?: boolean;
+}) {
   const t = ciText(repo.ci);
   const run = "lastRunId" in repo.ci ? runUrl(repo, repo.ci.lastRunId) : null;
   return (

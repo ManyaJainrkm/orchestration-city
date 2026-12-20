@@ -100,3 +100,63 @@ export function scoreContext(
     ci: { state: daily.ci.state, consecutiveFailures: daily.ci.consecutiveFailures ?? 0 },
   };
 }
+
+/** What GitHub states about a repo shown without analysis (checklist 3). */
+export interface NoteFacts {
+  description: string | null;
+  /** Largest first. */
+  languages: string[];
+  /** For a fork, the repo it was forked from. */
+  upstream: { owner: string; name: string } | null;
+  /** The owner's commits on the default branch, newest first. */
+  ownerCommits: { commit: string; at: string }[];
+  allCommits: number;
+  ci: CiResult;
+}
+
+/**
+ * The facts for a Conservatoire room or a bandstand fork: its description and languages as
+ * GitHub gives them, the owner's commits on the default branch (hash and date, never the
+ * message), every commit counted, and CI found by the D36 rule.
+ */
+export async function fetchNote(
+  gh: GitHub,
+  repo: { owner: string; name: string },
+  login: string,
+  options: { now: Date; windowDays: number; staleAfterDays: number; ciWorkflows: string[] },
+): Promise<NoteFacts> {
+  const base = `https://api.github.com/repos/${repo.owner}/${repo.name}`;
+  const info = (await gh.get(base)).data as {
+    description: string | null;
+    default_branch: string;
+    parent?: { name: string; owner: { login: string } };
+  };
+  const bytes = (await gh.get(`${base}/languages`)).data as Record<string, number>;
+  const languages = Object.entries(bytes)
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+    .map(([name]) => name);
+  const commits = async (author: string | null) => {
+    const out: { commit: string; at: string }[] = [];
+    const who = author ? `&author=${encodeURIComponent(author)}` : "";
+    let url: string | null = `${base}/commits?sha=${info.default_branch}${who}&per_page=100`;
+    for (; url;) {
+      const page = await gh.get(url);
+      for (const c of page.data as { sha: string; commit: { author: { date: string } } }[])
+        out.push({ commit: c.sha, at: c.commit.author.date });
+      url = page.next;
+    }
+    return out;
+  };
+  const ownerCommits = await commits(login);
+  const allCommits = (await commits(null)).length;
+  const { ci } = await fetchDaily(gh, { ...repo, ciWorkflows: options.ciWorkflows }, options);
+  const description = info.description?.trim() ?? "";
+  return {
+    description: description === "" ? null : description,
+    languages,
+    upstream: info.parent ? { owner: info.parent.owner.login, name: info.parent.name } : null,
+    ownerCommits,
+    allCommits,
+    ci,
+  };
+}

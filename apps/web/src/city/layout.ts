@@ -2,19 +2,21 @@
  * Where everything stands on the plaza (PLAN 4.10, docs/plaza-design.md). Pure: the same
  * city data always gives the same layout, so it can be tested without WebGL.
  *
- * Units are metres, and the fountain is at the origin. The camera looks from one corner,
- * as in the references: the boulevard runs diagonally away to the concert hall (upper right
- * on screen), the canal sweeps past the square toward the camera (lower right), and the repo
- * buildings ring the far side of the square and line the boulevard.
+ * Units are metres, and the fountain is at the origin. The repo buildings ring the square
+ * and line the boulevard to the concert hall. A canal curves past the square; across it,
+ * on the near quay, a promenade, a road and a row of cafes face the water. The visitor
+ * starts there, at eye level (D38), and sees the square across the water.
  */
 import type { City, SiteCi } from "@orchestration-city/schema";
 import { evidenceHref } from "../lib.ts";
 
 /**
- * The plaza camera in metres: a three-quarter view from the front left, as in the
- * references (docs/plaza-design.md). The lamp reflections on the canal point toward it.
+ * The opening view in metres, at eye height (D38), as in the stroll storyboard's second
+ * frame: on the promenade under the trees, the canal and the bridge to the left, the cafes
+ * and the quay road to the right, the square and the dome ahead across the water. The
+ * lamp reflections on the canal point toward it.
  */
-export const CAMERA = { position: [8, 58, 99], target: [18, 11, -16], fov: 40 } as const;
+export const CAMERA = { position: [-12.9, 1.7, 60.1], target: [42, 10, -22], fov: 50 } as const;
 
 export const SQUARE_RADIUS = 13;
 export const RING_RADIUS = 25;
@@ -111,6 +113,55 @@ export function canalPoint(segment: number, t: number): XZ {
 }
 
 /**
+ * The near quay, on the camera's side of the water, measured from the canal's centre line:
+ * a promenade by the railing, a road, a pavement, then a row of buildings facing the water.
+ */
+export const QUAY = {
+  promenade: [CANAL_HALF_WIDTH + 0.3, CANAL_HALF_WIDTH + 6.5],
+  road: [CANAL_HALF_WIDTH + 6.5, CANAL_HALF_WIDTH + 13.5],
+  front: CANAL_HALF_WIDTH + 17.5,
+} as const;
+
+/** Unit direction along canal segment `i`, and the unit normal toward the near quay. */
+export function canalFrame(i: number): { along: XZ; near: XZ; length: number } {
+  const [ax, az] = CANAL[i] as XZ;
+  const [bx, bz] = CANAL[i + 1] as XZ;
+  const length = Math.hypot(bx - ax, bz - az);
+  const along: XZ = [(bx - ax) / length, (bz - az) / length];
+  // The normal that points away from the square.
+  const n: XZ = [along[1], -along[0]];
+  const away = n[0] * ax + n[1] * az > 0 ? 1 : -1;
+  return { along, near: [n[0] * away, n[1] * away], length };
+}
+
+/** A point beside the canal: segment, metres along it, metres out toward the near quay. */
+export function besideCanal(i: number, s: number, out: number): XZ {
+  const [ax, az] = CANAL[i] as XZ;
+  const { along, near } = canalFrame(i);
+  return [ax + along[0] * s + near[0] * out, az + along[1] * s + near[1] * out];
+}
+
+/**
+ * The row of buildings along the near quay, fronts to the water. A street leaves the quay
+ * at each bridge, so the row breaks there; at bends a building that would crowd another,
+ * or stand too close to the water, is left out.
+ */
+export function quayRow(): Filler[] {
+  const out: Filler[] = [];
+  for (let i = 0; i + 1 < CANAL.length; i++) {
+    const { near, length } = canalFrame(i);
+    for (let s = 0; s <= length; s += 3) {
+      if (BRIDGES.some((br) => br.segment === i && Math.abs(br.t * length - s) < 9)) continue;
+      const [x, z] = besideCanal(i, s, QUAY.front + 4.5);
+      if (distanceToCanal(x, z) < QUAY.front + 4) continue;
+      if (out.some((o) => Math.hypot(o.x - x, o.z - z) < BLOCK_SPACING - 1)) continue;
+      out.push({ x, z, rotY: facing(-near[0], -near[1]), storeys: 5 + (out.length % 2) });
+    }
+  }
+  return out;
+}
+
+/**
  * The open ground between the square and the canal, kept free of buildings so the camera
  * sees the fountain, the quay and the water: the arc on the camera's side, out to the canal.
  */
@@ -133,6 +184,10 @@ export interface Lot {
   storeys: number;
   weather: Weather;
   classified: boolean;
+  /** A repo's concert hall, the Conservatoire of smaller repos, or the bandstand of forks. */
+  kind: "hall" | "conservatoire" | "bandstand";
+  /** For the Conservatoire and the bandstand: the repos in it, by name. Empty for a hall. */
+  rooms: string[];
 }
 
 /** CI as weather above the roof. No CI is clear sky, never a warning. */
@@ -167,44 +222,128 @@ interface Plot {
 }
 
 /**
- * Building plots for repos, best seen first. The first ten alternate between the ring round
- * the square (facing the fountain), from far left to the right of the boulevard, and two
- * pairs on the boulevard (facing it). A street runs between every two, so buildings and
- * their signs spread across the view. Past ten, an outer ring takes the rest.
+ * A repo's concert hall (D38): its body, and how far its steps and marquee reach out in
+ * front. Small next to the city's great hall on the boulevard, but a hall, not a block.
+ */
+export const VENUE = { w: 14, d: 12, porch: 2.4 } as const;
+
+/** Taller for more code: 9 to 13.5 metres to the cornice, for 3 to 6 "storeys". */
+export const venueHeight = (storeys: number) => 9 + (storeys - 3) * 1.5;
+
+/** How far from the canal's middle the bridge streets run. */
+const STREET_END = QUAY.front + 60;
+
+/** The streets that leave the far quay at each bridge, as centre lines. */
+export function bridgeStreets(): { from: XZ; to: XZ; along: XZ; across: XZ }[] {
+  return BRIDGES.map((br) => {
+    const { along, near, length } = canalFrame(br.segment);
+    const s = br.t * length;
+    return {
+      from: besideCanal(br.segment, s, QUAY.road[1]),
+      to: besideCanal(br.segment, s, STREET_END),
+      along: near,
+      across: along,
+    };
+  });
+}
+
+/** How far a point is from the nearest bridge street's centre line. */
+export function distanceToBridgeStreet(x: number, z: number): number {
+  return Math.min(
+    ...bridgeStreets().map(({ from, along, across }) => {
+      const u = (x - from[0]) * along[0] + (z - from[1]) * along[1];
+      const v = (x - from[0]) * across[0] + (z - from[1]) * across[1];
+      return u < 0 ? Math.hypot(u, v) : u > STREET_END - QUAY.road[1] ? Infinity : Math.abs(v);
+    }),
+  );
+}
+
+/** Repo halls are at least this far apart, centre to centre. */
+export const VENUE_SPACING = 22;
+
+/**
+ * Where the repo halls stand, best seen first: spread through the city, not clustered
+ * round the square. On the square's side of the water each stands in a small square of its
+ * own on the street grid, its front turned toward the fountain. Across the water they line
+ * the two streets that leave the bridges, facing the street, so crossing a bridge leads to
+ * them. Past these eleven, more go on the grid, nearest the square first.
  */
 export function repoPlots(count: number): Plot[] {
-  const ring = (radius: number, deg: number): Plot => {
-    const a = (deg * Math.PI) / 180;
-    const x = radius * Math.cos(a);
-    const z = radius * Math.sin(a);
-    return { x, z, rotY: facing(-x, -z) };
+  const onGrid = (along: number, across: number): Plot => {
+    const [x, z] = onBoulevard(along, across);
+    return { x, z, rotY: gridFacing(x, z) };
   };
-  const street = (along: number, side: -1 | 1): Plot => {
-    const [x, z] = onBoulevard(along, side * 12);
-    return { x, z, rotY: facing(-side * BOULEVARD_NORMAL[0], -side * BOULEVARD_NORMAL[1]) };
+  const streets = bridgeStreets();
+  const byStreet = (k: number, out: number, side: -1 | 1): Plot => {
+    const st = streets[k];
+    if (!st) throw new Error(`no bridge street ${String(k)}`);
+    const u = out - QUAY.road[1];
+    const x = st.from[0] + st.along[0] * u + st.across[0] * side * 13.5;
+    const z = st.from[1] + st.along[1] * u + st.across[1] * side * 13.5;
+    return { x, z, rotY: facing(-side * st.across[0], -side * st.across[1]) };
   };
-  const plots = [
-    ring(RING_RADIUS, -115),
-    street(40, 1),
-    ring(RING_RADIUS, -15),
-    ring(RING_RADIUS, 170),
-    street(40, -1),
-    ring(RING_RADIUS, -150),
-    street(56, 1),
-    ring(RING_RADIUS, -80),
-    street(56, -1),
-    ring(RING_RADIUS, 135),
+  const plots: Plot[] = [
+    onGrid(28, 28),
+    byStreet(1, QUAY.front + 20, -1),
+    onGrid(-42, 0),
+    byStreet(0, QUAY.front + 38, -1),
+    onGrid(56, 56),
+    // Staggered along the street from the hall opposite, so neither stands in the other's way.
+    byStreet(0, QUAY.front + 52, 1),
+    onGrid(-70, -14),
+    byStreet(1, QUAY.front + 42, 1),
+    onGrid(0, -42),
+    onGrid(42, -28),
+    onGrid(-42, -42),
   ];
-  for (let radius = 42; plots.length < count; radius += 15) {
-    const step = (BLOCK_SPACING * 1.3 * 180) / (Math.PI * radius);
-    for (let deg = -105; deg > -230 && plots.length < count; deg -= step)
-      plots.push(ring(radius, deg));
+  const extra: Plot[] = [];
+  for (let along = -70; along <= 130; along += 14)
+    for (let across = -98; across <= 98; across += 14) extra.push(onGrid(along, across));
+  extra.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
+  for (const p of extra) {
+    if (plots.length >= count) break;
+    const [along, across] = boulevardCoords(p.x, p.z);
+    const clear =
+      Math.hypot(p.x, p.z) > RING_RADIUS + 9 &&
+      !(along > 0 && along < BOULEVARD_END + 4 && Math.abs(across) < 19) &&
+      !onHall(p.x, p.z) &&
+      distanceToCanal(p.x, p.z) > CANAL_HALF_WIDTH + 12 &&
+      !inCanalStrip(p.x, p.z) &&
+      !acrossCanal(p.x, p.z) &&
+      plots.every((q) => Math.hypot(p.x - q.x, p.z - q.z) >= 28);
+    if (clear) plots.push(p);
   }
   return plots.slice(0, count);
 }
 
-/** One building per repo, then one per classified plaque, in that order. */
+/** The grid turn (along the boulevard, across it, or back) that faces most nearly the fountain. */
+function gridFacing(x: number, z: number): number {
+  const turns = [0, 1, 2, 3].map((k) => facing(...turn(k)));
+  return turns.reduce((a, r) =>
+    Math.sin(r) * -x + Math.cos(r) * -z > Math.sin(a) * -x + Math.cos(a) * -z ? r : a,
+  );
+}
+
+/**
+ * One building per repo, then the Conservatoire and the bandstand when they have rooms,
+ * then one per classified plaque, in that order (D40).
+ */
 export function plazaLayout(city: City): Lot[] {
+  const gathered = (kind: "conservatoire" | "bandstand", label: string, names: string[]) =>
+    names.length === 0
+      ? []
+      : [
+          {
+            key: kind,
+            label,
+            href: `#/${kind}`,
+            storeys: 4,
+            weather: "none" as const,
+            classified: false,
+            kind,
+            rooms: names,
+          },
+        ];
   const items = [
     ...city.halls.flatMap((h) =>
       h.repos.map((r) => ({
@@ -214,7 +353,19 @@ export function plazaLayout(city: City): Lot[] {
         storeys: storeysFor(r.code.lines),
         weather: weatherFor(r.ci),
         classified: false,
+        kind: "hall" as const,
+        rooms: [],
       })),
+    ),
+    ...gathered(
+      "conservatoire",
+      "Conservatoire",
+      city.conservatoire.map((n) => n.name),
+    ),
+    ...gathered(
+      "bandstand",
+      "Bandstand",
+      city.bandstand.map((n) => n.name),
     ),
     ...city.classified.map((c) => ({
       key: `classified/${c.id}`,
@@ -223,6 +374,8 @@ export function plazaLayout(city: City): Lot[] {
       storeys: 4,
       weather: "none" as const,
       classified: true,
+      kind: "hall" as const,
+      rooms: [],
     })),
   ];
   const plots = repoPlots(items.length);
@@ -246,15 +399,18 @@ export function onHall(x: number, z: number): boolean {
 /**
  * Unlabelled blocks that make the plaza read as a city, on a street grid lined up with the
  * boulevard. A candidate is dropped if it would stand on the square's ring, the boulevard,
- * the hall, the canal, the open ground by the canal, the camera's side of the canal (except
- * far right, where it frames the view), or another block.
+ * the hall, the canal, the open ground by the canal, the quay row on the camera's side of
+ * the canal, or another block.
  */
 export function fillerLayout(lots: readonly Lot[]): Filler[] {
   const out: Filler[] = [];
+  const quay = quayRow();
   const near = (c: { x: number; z: number }, o: { x: number; z: number }) =>
     Math.hypot(c.x - o.x, c.z - o.z) < BLOCK_SPACING;
-  for (let along = -70; along <= 130; along += 14)
-    for (let across = -98; across <= 98; across += 14) {
+  // The grid covers the whole walkable city (radius 130), so every way the visitor looks
+  // ends in streets, not open ground.
+  for (let along = -126; along <= 130; along += 14)
+    for (let across = -126; across <= 126; across += 14) {
       const [x, z] = onBoulevard(along, across);
       const clear =
         Math.hypot(x, z) > RING_RADIUS + 9 &&
@@ -262,17 +418,16 @@ export function fillerLayout(lots: readonly Lot[]): Filler[] {
         !onHall(x, z) &&
         distanceToCanal(x, z) > CANAL_HALF_WIDTH + 8 &&
         !inCanalStrip(x, z) &&
-        !(acrossCanal(x, z) && x < 60) &&
+        !(acrossCanal(x, z) && distanceToCanal(x, z) < QUAY.front + 22) &&
+        !quay.some((q) => near({ x, z }, q)) &&
         Math.hypot(x, z) < 130 &&
-        !lots.some((l) => near({ x, z }, l)) &&
+        // Each hall keeps the eight plots round it as its own small square.
+        !lots.some((l) => Math.hypot(x - l.x, z - l.z) < 21 || inForecourt(l, x, z)) &&
+        distanceToBridgeStreet(x, z) > 10 &&
         !out.some((o) => near({ x, z }, o));
       if (!clear) continue;
       // Fronts turn along the grid, toward whichever axis points most nearly at the square.
-      const turns = [0, 1, 2, 3].map((k) => facing(...turn(k)));
-      const best = turns.reduce((a, r) =>
-        Math.sin(r) * -x + Math.cos(r) * -z > Math.sin(a) * -x + Math.cos(a) * -z ? r : a,
-      );
-      out.push({ x, z, rotY: best, storeys: 4 + ((out.length * 7) % 3) });
+      out.push({ x, z, rotY: gridFacing(x, z), storeys: 4 + ((out.length * 7) % 3) });
     }
   return out;
 }
@@ -339,4 +494,121 @@ export function keepInside(box: Box, left: number, right: number, margin = 4): n
   if (box.right > right - margin)
     return Math.max(right - margin - box.right, left + margin - box.left);
   return 0;
+}
+
+/** A building as a box on the ground: centre, turn, and its width, depth and height. */
+export interface Solid {
+  x: number;
+  z: number;
+  rotY: number;
+  w: number;
+  d: number;
+  h: number;
+}
+
+/**
+ * Whether anything solid stands between the eye and a point: the straight line between
+ * them passes through one of the boxes. Used to hide the sign of a building that another
+ * building covers, so signs never float over the wrong roof.
+ */
+export function hidden(
+  eye: readonly [number, number, number],
+  point: readonly [number, number, number],
+  solids: readonly Solid[],
+): boolean {
+  return solids.some((b) => {
+    // Into the box's own frame, where it is axis aligned and centred on the origin.
+    const c = Math.cos(b.rotY);
+    const s = Math.sin(b.rotY);
+    const local = (p: readonly [number, number, number]) => {
+      const dx = p[0] - b.x;
+      const dz = p[2] - b.z;
+      return [dx * c - dz * s, p[1], dx * s + dz * c] as const;
+    };
+    const a = local(eye);
+    const e = local(point);
+    const lo = [-b.w / 2, 0, -b.d / 2];
+    const hi = [b.w / 2, b.h, b.d / 2];
+    let t0 = 0;
+    let t1 = 0.98;
+    for (let k = 0; k < 3; k++) {
+      const from = a[k] ?? 0;
+      const step = (e[k] ?? 0) - from;
+      const l = lo[k] ?? 0;
+      const h = hi[k] ?? 0;
+      if (Math.abs(step) < 1e-9) {
+        if (from < l || from > h) return false;
+        continue;
+      }
+      const ta = (l - from) / step;
+      const tb = (h - from) / step;
+      t0 = Math.max(t0, Math.min(ta, tb));
+      t1 = Math.min(t1, Math.max(ta, tb));
+      if (t0 > t1) return false;
+    }
+    return true;
+  });
+}
+
+/**
+ * Every building as a box, for walking into and for seeing past: the repo buildings (each
+ * keyed, so its own sign can ignore it), the background blocks, the quay row, the hall,
+ * and the fountain's basin.
+ */
+export function cityBlocks(lots: readonly Lot[]): (Solid & { key?: string })[] {
+  const block = (b: { x: number; z: number; rotY: number; storeys: number }) => ({
+    x: b.x,
+    z: b.z,
+    rotY: b.rotY,
+    w: 10,
+    d: 9,
+    h: 4.2 + b.storeys * 3.2,
+  });
+  const [hx, hz] = onBoulevard(HALL_DISTANCE, 0);
+  return [
+    ...lots.map((l) => ({
+      x: l.x,
+      z: l.z,
+      rotY: l.rotY,
+      w: VENUE.w,
+      d: VENUE.d,
+      h: venueHeight(l.storeys),
+      key: l.key,
+    })),
+    ...fillerLayout(lots).map(block),
+    ...quayRow().map(block),
+    { x: hx, z: hz, rotY: Math.atan2(-hx, -hz), w: 52, d: 22, h: 22 },
+    { x: 0, z: 0, rotY: 0, w: 7.6, d: 7.6, h: 1 },
+  ];
+}
+
+/** A point given in a building's own frame (front toward +z), in the world. */
+export function fromLocal(b: { x: number; z: number; rotY: number }, lx: number, lz: number): XZ {
+  const c = Math.cos(b.rotY);
+  const n = Math.sin(b.rotY);
+  return [b.x + lx * c + lz * n, b.z - lx * n + lz * c];
+}
+
+/** A world point in a building's own frame. */
+export function toLocal(b: { x: number; z: number; rotY: number }, x: number, z: number): XZ {
+  const c = Math.cos(b.rotY);
+  const n = Math.sin(b.rotY);
+  const dx = x - b.x;
+  const dz = z - b.z;
+  return [dx * c - dz * n, dx * n + dz * c];
+}
+
+/** Where a hall's name hangs: on its marquee over the doors, at about eye level. */
+export const MARQUEE = { y: 4.45, out: 3.2 } as const;
+
+/** Whether a point is in a hall's open doorway, between the gates, where walking enters. */
+export function inDoorway(lot: { x: number; z: number; rotY: number }, x: number, z: number) {
+  const [lx, lz] = toLocal(lot, x, z);
+  return Math.abs(lx) < 1.3 && lz > VENUE.d / 2 - 0.5 && lz < VENUE.d / 2 + 0.9;
+}
+
+/** The open approach in front of a hall, kept clear so its whole front can be seen. */
+export function inForecourt(lot: { x: number; z: number; rotY: number }, x: number, z: number) {
+  const [lx, lz] = toLocal(lot, x, z);
+  return lz > 0 && lz < 36 && Math.abs(lx) < 15;
 }

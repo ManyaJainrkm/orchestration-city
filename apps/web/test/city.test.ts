@@ -10,20 +10,31 @@ import {
   BOULEVARD_HALF_WIDTH,
   boulevardCoords,
   CANAL_HALF_WIDTH,
+  distanceToBridgeStreet,
   distanceToCanal,
   fillerLayout,
+  hidden,
   inCanalStrip,
+  inForecourt,
+  cityBlocks,
+  fromLocal,
+  MARQUEE,
+  VENUE,
   keepInside,
   onBoulevard,
   onHall,
   plazaLayout,
-  repoPlots,
+  QUAY,
+  quayRow,
+  VENUE_SPACING,
   SQUARE_RADIUS,
   storeysFor,
   unstack,
   weatherFor,
 } from "../src/city/layout.ts";
 import { fit, fovFor } from "../src/city/CityView.tsx";
+import { follow, START } from "../src/city/walk.ts";
+import { bearing, gatesOf } from "../src/city/wayfinding.ts";
 import { hexToRgb, nearest, PALETTE, PALETTE_RGB, SWATCHES } from "../src/city/palette.ts";
 
 function repo(name: string, ci: SiteCi = { state: "no-ci" }, lines = 1000): RepoCard {
@@ -63,6 +74,8 @@ function city(repos: number, classified = 1): City {
       id: `c${String(i)}`,
       plaqueText: null,
     })),
+    conservatoire: [],
+    bandstand: [],
   };
 }
 
@@ -86,7 +99,7 @@ describe("plazaLayout", () => {
   });
 
   for (const n of [1, 2, 5, 10, 14, 30]) {
-    it(`keeps ${String(n)} buildings off the square, the boulevard, the hall, the canal and each other`, () => {
+    it(`keeps ${String(n)} repo halls off the square, the boulevard, the great hall, the canal, the quay, the bridge streets and each other`, () => {
       const lots = plazaLayout(city(n, 0));
       expect(lots).toHaveLength(n);
       for (const l of lots) {
@@ -95,28 +108,41 @@ describe("plazaLayout", () => {
         if (along > 0 && along < BOULEVARD_END)
           expect(Math.abs(across)).toBeGreaterThan(BOULEVARD_HALF_WIDTH + 4);
         expect(onHall(l.x, l.z)).toBe(false);
-        expect(distanceToCanal(l.x, l.z)).toBeGreaterThan(CANAL_HALF_WIDTH + 5);
+        expect(distanceToCanal(l.x, l.z)).toBeGreaterThan(CANAL_HALF_WIDTH + 15);
         expect(inCanalStrip(l.x, l.z)).toBe(false);
-        expect(acrossCanal(l.x, l.z)).toBe(false);
+        expect(distanceToBridgeStreet(l.x, l.z)).toBeGreaterThan(10);
+        for (const q of quayRow()) expect(Math.hypot(l.x - q.x, l.z - q.z)).toBeGreaterThan(15);
       }
       for (const a of lots)
         for (const b of lots)
           if (a !== b)
-            expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThanOrEqual(BLOCK_SPACING);
+            expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThanOrEqual(VENUE_SPACING);
     });
   }
 
-  it("turns each building to face the fountain or, on the boulevard, to face across it", () => {
+  it("spreads the halls over both banks, not round the square", () => {
+    const lots = plazaLayout(city(10));
+    expect(lots.filter((l) => acrossCanal(l.x, l.z)).length).toBeGreaterThanOrEqual(4);
+    expect(lots.filter((l) => !acrossCanal(l.x, l.z)).length).toBeGreaterThanOrEqual(5);
+    const far = lots.filter((l) => Math.hypot(l.x, l.z) > 60);
+    expect(far.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("turns each hall toward the fountain along the grid, or across the water toward its street", () => {
     for (const l of plazaLayout(city(14))) {
       // The front (+z before turning) after turning by rotY.
       const front = [Math.sin(l.rotY), Math.cos(l.rotY)] as const;
-      const d = Math.hypot(l.x, l.z);
-      const towardFountain = front[0] * (-l.x / d) + front[1] * (-l.z / d);
-      const [, across] = boulevardCoords(l.x, l.z);
-      // Across the boulevard toward its middle line: the normal, against the side it is on.
-      const towardBoulevard =
-        front[0] * -Math.sign(across) * Math.SQRT1_2 + front[1] * -Math.sign(across) * Math.SQRT1_2;
-      expect(Math.max(towardFountain, towardBoulevard)).toBeCloseTo(1, 9);
+      if (acrossCanal(l.x, l.z)) {
+        // The street runs right past its steps.
+        expect(distanceToBridgeStreet(l.x + front[0] * 13.5, l.z + front[1] * 13.5)).toBeLessThan(
+          1,
+        );
+      } else {
+        const d = Math.hypot(l.x, l.z);
+        expect(front[0] * (-l.x / d) + front[1] * (-l.z / d)).toBeGreaterThan(0.6);
+        const grid = Math.atan2(BOULEVARD_DIR[0], BOULEVARD_DIR[1]);
+        expect(Math.abs(Math.sin(2 * (l.rotY - grid)))).toBeLessThan(1e-9);
+      }
     }
   });
 });
@@ -163,14 +189,33 @@ describe("fillerLayout", () => {
         expect(onHall(f.x, f.z)).toBe(false);
         expect(distanceToCanal(f.x, f.z)).toBeGreaterThan(CANAL_HALF_WIDTH + 6);
         expect(inCanalStrip(f.x, f.z)).toBe(false);
-        for (const l of lots)
-          expect(Math.hypot(f.x - l.x, f.z - l.z)).toBeGreaterThanOrEqual(BLOCK_SPACING);
+        // Each hall keeps a small square of its own.
+        for (const l of lots) {
+          expect(Math.hypot(f.x - l.x, f.z - l.z)).toBeGreaterThanOrEqual(21);
+          // Nothing stands in a hall's approach, so its whole front is seen from it.
+          expect(inForecourt(l, f.x, f.z)).toBe(false);
+        }
+        expect(distanceToBridgeStreet(f.x, f.z)).toBeGreaterThan(10);
         for (const g of fillers)
           if (g !== f)
             expect(Math.hypot(f.x - g.x, f.z - g.z)).toBeGreaterThanOrEqual(BLOCK_SPACING);
       }
     });
   }
+
+  it("builds up every direction from the square, out to the edge of the walkable city", () => {
+    const fillers = fillerLayout(plazaLayout(city(14)));
+    // Eight sectors round the square: each has blocks far out, so no view ends in open ground.
+    for (let k = 0; k < 8; k++) {
+      const far = fillers.filter((f) => {
+        const a = (Math.atan2(f.z, f.x) * 4) / Math.PI;
+        const sector = ((Math.round(a) % 8) + 8) % 8;
+        return sector === k && Math.hypot(f.x, f.z) > 85;
+      });
+      expect(far.length, `sector ${String(k)}`).toBeGreaterThan(0);
+    }
+    for (const f of fillers) expect(Math.hypot(f.x, f.z)).toBeLessThan(130);
+  });
 
   it("is the same every time, with 4 to 6 storeys and fronts turned along the street grid", () => {
     const lots = plazaLayout(city(5));
@@ -255,29 +300,80 @@ describe("fit and fovFor", () => {
   });
 
   it("keeps the design's view on wide screens and widens it on narrow ones", () => {
-    expect(fovFor(16 / 9)).toBe(40);
+    expect(fovFor(16 / 9)).toBe(CAMERA.fov);
     const narrow = fovFor(0.7);
-    expect(narrow).toBeGreaterThan(40);
+    expect(narrow).toBeGreaterThan(CAMERA.fov);
     // The horizontal view it gives is exactly the minimum, 48 degrees.
     const h = 2 * Math.atan(Math.tan(((narrow / 2) * Math.PI) / 180) * 0.7);
     expect((h * 180) / Math.PI).toBeCloseTo(48, 6);
   });
 
-  it("keeps every repo building's sign inside the frame on a phone held upright", () => {
-    for (const aspect of [0.5, 0.7, 16 / 9]) {
-      const camera = new PerspectiveCamera(fovFor(aspect), aspect, 1, 400);
-      camera.position.set(...CAMERA.position);
-      camera.lookAt(...CAMERA.target);
+  it("shows every hall's painted name board from its approach, on a wide screen and a phone", () => {
+    const lots = plazaLayout(city(10));
+    const solids = cityBlocks(lots);
+    for (const aspect of [0.46, 16 / 9])
+      for (const lot of lots) {
+        const [x, z] = fromLocal(lot, 0, VENUE.d / 2 + 10);
+        const { eye, look } = follow({ x, z, heading: lot.rotY + Math.PI }, solids);
+        const camera = new PerspectiveCamera(fovFor(aspect), aspect, 1, 400);
+        camera.position.set(...eye);
+        camera.lookAt(...look);
+        camera.updateMatrixWorld();
+        const [bx, bz] = fromLocal(lot, 0, VENUE.d / 2 + MARQUEE.out);
+        const p = new Vector3(bx, MARQUEE.y, bz).project(camera);
+        expect(Math.abs(p.x), lot.label).toBeLessThan(1);
+        expect(Math.abs(p.y), lot.label).toBeLessThan(1);
+        const others = solids.filter((b) => b.key !== lot.key);
+        expect(hidden(eye, [bx, MARQUEE.y, bz], others), lot.label).toBe(false);
+      }
+  });
+
+  it("says a hall is on the left or right where it really appears on screen", () => {
+    const lots = plazaLayout(city(10));
+    const solids = cityBlocks(lots);
+    const camera = new PerspectiveCamera(fovFor(16 / 9), 16 / 9, 1, 400);
+    let checked = 0;
+    for (const heading of [0, 1, 2, 3, 4, 5, 6]) {
+      const w = { ...START, heading };
+      const { eye, look } = follow(w, solids);
+      camera.position.set(...eye);
+      camera.lookAt(...look);
       camera.updateMatrixWorld();
-      for (const plot of repoPlots(10)) {
-        // Where CityView anchors the sign: the top of the front of a tall building.
-        const p = new Vector3(Math.sin(plot.rotY) * 5, 4.2 + 6 * 3.2, Math.cos(plot.rotY) * 5)
-          .add(new Vector3(plot.x, 0, plot.z))
-          .project(camera);
-        expect(Math.abs(p.x)).toBeLessThan(0.85);
-        expect(Math.abs(p.y)).toBeLessThan(0.95);
+      for (const lot of lots) {
+        const [x, z] = gatesOf(lot);
+        const b = bearing(w, x, z);
+        if (Math.abs(b.angle) < 0.2 || Math.abs(b.angle) > 0.9) continue;
+        const p = new Vector3(x, 1, z).project(camera);
+        expect(Math.sign(p.x), lot.label).toBe(Math.sign(b.angle));
+        checked++;
       }
     }
+    expect(checked).toBeGreaterThan(5);
+  });
+
+  it("sees a point unless a building stands between", () => {
+    const wall = { x: 0, z: 0, rotY: 0.4, w: 10, d: 9, h: 20 };
+    expect(hidden([0, 1.7, 30], [0, 5, -30], [wall])).toBe(true);
+    expect(hidden([0, 1.7, 30], [0, 60, -30], [wall])).toBe(false);
+    expect(hidden([30, 1.7, 30], [30, 5, -30], [wall])).toBe(false);
+    // The point itself may sit on a face: only what lies strictly between counts.
+    expect(hidden([0, 1.7, 30], [0, 5, 4.6], [{ ...wall, rotY: 0 }])).toBe(false);
+  });
+
+  it("lines the near quay with buildings facing the water, clear of it and of each other", () => {
+    const row = quayRow();
+    expect(row.length).toBeGreaterThan(8);
+    for (const q of row) {
+      expect(distanceToCanal(q.x, q.z)).toBeGreaterThan(QUAY.front + 3.9);
+      expect(acrossCanal(q.x, q.z)).toBe(true);
+      for (const o of row)
+        if (o !== q)
+          expect(Math.hypot(o.x - q.x, o.z - q.z)).toBeGreaterThanOrEqual(BLOCK_SPACING - 1);
+    }
+    const lots = plazaLayout(city(10));
+    for (const f of fillerLayout(lots))
+      for (const q of row)
+        expect(Math.hypot(f.x - q.x, f.z - q.z)).toBeGreaterThanOrEqual(BLOCK_SPACING);
   });
 });
 

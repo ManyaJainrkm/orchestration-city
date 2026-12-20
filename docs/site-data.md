@@ -28,6 +28,22 @@ data/<generationId>/scores/<owner>__<name>.json   one score per repo, for the ha
 | code                   | IR                       | Analyzed, failed and skipped files; lines; the owner's lines and template lines.                           |
 | evidence               | IR and reading order     | The owner's functions, methods and classes.                                                                |
 
+## The Conservatoire and the bandstand (D40)
+
+Repos that are not halls carry only what GitHub states, in `conservatoire` (the owner's other public repos) and `bandstand` (forks).
+
+| Field        | From   | Notes                                                                             |
+| ------------ | ------ | --------------------------------------------------------------------------------- |
+| owner, name  | GitHub | Display spelling.                                                                 |
+| description  | GitHub | The repo's description as its owner wrote it on GitHub; null when there is none.  |
+| languages    | GitHub | GitHub's language list, largest first.                                            |
+| ci           | GitHub | The same five states as a repo card; workflows found by the D36 rule.             |
+| ownerCommits | GitHub | The owner's commits on the default branch: hash and date only, never the message. |
+| allCommits   | GitHub | Every commit on the default branch, by anyone.                                    |
+| upstream     | GitHub | Bandstand only: the repo it was forked from, shown as "contributed to".           |
+
+A repo or fork without a commit by the owner's login on its default branch is left out. Commit links are built in the browser: `https://github.com/<owner>/<name>/commit/<hash>`.
+
 ## Evidence rules
 
 - A symbol is evidence when git blame credits the owner with more than half of its non-blank lines and it is not starter-template code (D19). The share is stored in thousandths.
@@ -42,7 +58,7 @@ data/<generationId>/scores/<owner>__<name>.json   one score per repo, for the ha
 - Stored links. Every link is built in the browser from owner, name, commit, path and line range: `https://github.com/<owner>/<name>/blob/<commit>/<path>#L<start>-L<end>`.
 - Email addresses, or names of teammates.
 
-Repo-derived strings (paths, symbol names) are rendered as text only.
+Repo-derived strings (paths, symbol names, GitHub descriptions and language names) are rendered as text only.
 
 ## Config additions this needs (for review)
 

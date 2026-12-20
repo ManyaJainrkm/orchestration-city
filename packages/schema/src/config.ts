@@ -110,6 +110,8 @@ export const CityConfig = z
         exclude: z.array(githubName),
         /** Hall for discovered repos whose topics match no hall. */
         defaultHall: z.string(),
+        /** Own repos to show as Conservatoire rooms even though they would be halls. */
+        conservatoire: z.array(githubName).optional(),
       })
       .optional(),
   })

@@ -24,7 +24,13 @@ export interface FoundRepo {
 /** A repo whose CI workflows are known: named in config, or detected (D36). */
 export type ResolvedRepo = Omit<RepoConfig, "ciWorkflows"> & { ciWorkflows: string[] };
 export type ResolvedHall = Omit<HallConfig, "repos"> & { repos: ResolvedRepo[] };
-export type ResolvedConfig = Omit<CityConfig, "halls"> & { halls: ResolvedHall[] };
+/** A repo shown from GitHub facts alone: a Conservatoire room or a fork on the bandstand. */
+export interface Room {
+  owner: string;
+  name: string;
+  place: "conservatoire" | "bandstand";
+}
+export type ResolvedConfig = Omit<CityConfig, "halls"> & { halls: ResolvedHall[]; rooms: Room[] };
 
 /** The config as it stands, with no CI where none is named: for offline work only. */
 export function asResolved(cfg: CityConfig): ResolvedConfig {
@@ -34,6 +40,7 @@ export function asResolved(cfg: CityConfig): ResolvedConfig {
       ...h,
       repos: h.repos.map((r) => ({ ...r, ciWorkflows: r.ciWorkflows ?? [] })),
     })),
+    rooms: [],
   };
 }
 
@@ -68,6 +75,28 @@ export function skipReason(
   if (!rules.languages.includes(repo.language)) return "language";
   const ageDays = (now.getTime() - new Date(repo.createdAt).getTime()) / 86_400_000;
   if (ageDays < rules.minAgeDays) return "too new";
+  return null;
+}
+
+/**
+ * Where a repo that is not a hall goes (checklist 3): an own repo the analyzer cannot read
+ * becomes a Conservatoire room, a fork goes to the bandstand. Whether the owner has commits
+ * in it is checked later, from its commits; a room without them is dropped then. Hidden,
+ * archived, private, empty and too-new repos go nowhere.
+ */
+export function roomFor(
+  repo: FoundRepo,
+  skip: SkipReason | null,
+  rules: Discover,
+  now: Date,
+): Room["place"] | null {
+  const ageDays = (now.getTime() - new Date(repo.createdAt).getTime()) / 86_400_000;
+  if (ageDays < rules.minAgeDays) return null;
+  if (skip === "fork" && !repo.archived && !repo.private && repo.size > 0) return "bandstand";
+  if (skip === "language") return "conservatoire";
+  const demoted = rules.conservatoire ?? [];
+  if (skip === null && demoted.some((n) => n.toLowerCase() === repo.name.toLowerCase()))
+    return "conservatoire";
   return null;
 }
 
@@ -182,6 +211,7 @@ export async function resolveConfig(gh: GitHub, cfg: CityConfig, now: Date): Pro
   const owner = cfg.ownerLogin;
   const named = new Set(cfg.halls.flatMap((h) => h.repos.map((r) => key(r.owner, r.name))));
   const found: { repo: RepoConfig; hall: string }[] = [];
+  const rooms: Room[] = [];
 
   if (cfg.discover) {
     const rules = cfg.discover;
@@ -201,6 +231,12 @@ export async function resolveConfig(gh: GitHub, cfg: CityConfig, now: Date): Pro
         topics: Array.isArray(r.topics) ? r.topics.map(String) : [],
       };
       const skip = skipReason(repo, rules, named, owner, now);
+      const room = roomFor(repo, skip, rules, now);
+      if (room) {
+        rooms.push({ owner, name: repo.name, place: room });
+        report.push(`found ${repo.name}: ${room}${skip ? ` (${skip})` : ""}`);
+        continue;
+      }
       if (skip) {
         report.push(`found ${repo.name}: left out (${skip})`);
         continue;
@@ -230,5 +266,5 @@ export async function resolveConfig(gh: GitHub, cfg: CityConfig, now: Date): Pro
     }
     halls.push({ ...h, repos });
   }
-  return { config: { ...cfg, halls }, report };
+  return { config: { ...cfg, halls, rooms }, report };
 }

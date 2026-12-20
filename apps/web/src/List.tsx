@@ -1,6 +1,9 @@
-import type { City, RepoCard } from "@orchestration-city/schema";
+import type { City, ForkNote, RepoCard, RepoNote } from "@orchestration-city/schema";
 import { Ci } from "./Ci.tsx";
-import { evidenceHref, percent, plural, repoUrl } from "./lib.ts";
+import { commitUrl, evidenceHref, percent, plural, repoUrl } from "./lib.ts";
+
+/** How many of the owner's latest commits a Conservatoire or bandstand card links to. */
+const LATEST = 3;
 
 export function List({ city }: { city: City }) {
   return (
@@ -20,6 +23,41 @@ export function List({ city }: { city: City }) {
           </ul>
         </section>
       ))}
+      {city.conservatoire.length > 0 && (
+        <section aria-labelledby="conservatoire" className="hall">
+          <h2 id="conservatoire" tabIndex={-1}>
+            The Conservatoire
+          </h2>
+          <p className="section-note">
+            My other public repos: ones the city cannot analyze yet, or whose code git blame does
+            not credit to me. Each shows only what GitHub states.
+          </p>
+          <ul className="cards">
+            {city.conservatoire.map((note) => (
+              <li key={`${note.owner}/${note.name}`}>
+                <Note note={note} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {city.bandstand.length > 0 && (
+        <section aria-labelledby="bandstand" className="hall">
+          <h2 id="bandstand" tabIndex={-1}>
+            The bandstand
+          </h2>
+          <p className="section-note">
+            Forks I contributed to: my commits on someone else&apos;s project.
+          </p>
+          <ul className="cards">
+            {city.bandstand.map((note) => (
+              <li key={`${note.owner}/${note.name}`}>
+                <Note note={note} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {city.classified.length > 0 && (
         <section aria-labelledby="classified" className="hall">
           <h2 id="classified">Classified</h2>
@@ -90,6 +128,62 @@ function Card({ repo }: { repo: RepoCard }) {
           Evidence: {plural(repo.evidence.length, "function")} I wrote
           <span className="sr-only"> in {repo.name}</span>
         </a>
+      </p>
+    </article>
+  );
+}
+
+/** A Conservatoire room or a fork on the bandstand: GitHub's facts, never inferred ones. */
+function Note({ note }: { note: RepoNote | ForkNote }) {
+  const id = `note-${note.owner}-${note.name}`;
+  const upstream = "upstream" in note ? note.upstream : null;
+  return (
+    <article className="card" aria-labelledby={id}>
+      <header className="card-head">
+        <h3 id={id}>
+          <a href={repoUrl(note)}>{note.name}</a>
+        </h3>
+        <span className="tag">{upstream ? "Fork" : "My repo"}</span>
+      </header>
+      {upstream && (
+        <p className="upstream">
+          Contributed to <a href={repoUrl(upstream)}>{`${upstream.owner}/${upstream.name}`}</a>
+        </p>
+      )}
+      <p className={note.description ? "summary" : "summary muted"}>
+        {note.description ?? "No description on GitHub."}
+      </p>
+      <dl className="facts">
+        <div>
+          <dt>Languages</dt>
+          <dd>{note.languages.length > 0 ? note.languages.join(", ") : "None listed"}</dd>
+        </div>
+        <div>
+          <dt>CI</dt>
+          <dd>
+            <Ci repo={note} />
+          </dd>
+        </div>
+        <div>
+          <dt>Commits</dt>
+          <dd>
+            {note.ownerCommits.length === note.allCommits
+              ? `all ${plural(note.allCommits, "commit")} mine`
+              : `${String(note.ownerCommits.length)} of ${plural(note.allCommits, "commit")} mine`}
+          </dd>
+        </div>
+      </dl>
+      <p className="commits">
+        {note.ownerCommits.length > LATEST ? "My latest commits: " : "My commits: "}
+        {note.ownerCommits.slice(0, LATEST).map((c, i) => (
+          <span key={c.commit}>
+            {i > 0 && ", "}
+            <a href={commitUrl(note, c.commit)}>
+              <code>{c.commit.slice(0, 7)}</code>
+            </a>{" "}
+            on {c.at.slice(0, 10)}
+          </span>
+        ))}
       </p>
     </article>
   );

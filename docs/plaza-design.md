@@ -1,5 +1,17 @@
 # Plaza design (draft, Dec 17; for Manya's review)
 
+**Update, Dec 19 (D38).** Steps 1 to 3 are live. The camera section below is replaced: the default view is now at eye height, 1.7 m, on the promenade of the near quay (stroll storyboard frame 2), and steps 4 and 5 (nature and street detail) move into the walk to the hall (PLAN 5, "Revised December 19"). The rest of this page still holds.
+
+**Update, Dec 19, later (D38).** Built for the eye-level view, after the owner's review ("the tree looks shorter than the user"; "more roads"; "make the city more specific"):
+
+- Trees taller than the lamps: plane trees about 12 m with a bare trunk and a high crown, cherries about 7 m with a wide pink umbrella. Each crown is about two dozen small leaf clumps, shaded smooth with a leaf speckle, so it reads as foliage, not facets.
+- Streets: the near quay gets a promenade, a road with a dashed centre line and kerbs, and a pavement; a ring road runs round the square; the boulevard is a road between pavements; side streets run round every background block and away from each bridge, with zebra crossings.
+- A row of cafe buildings on the near quay, terraces out on the pavement.
+- Paris street furniture in its dark green: advertising columns, kiosks, booksellers' boxes on the quay wall; benches facing the water and the fountain; lanterns on fluted posts; arched stone bridges with balustrades; a barge moored by the far quay.
+- People walking and cars driving, placed by their shader on straight routes (two draw calls).
+- Cobblestones underfoot, fading out with distance.
+- Signs of buildings that another building covers are hidden from view but stay in the page for the keyboard.
+
 Targets: `references/city-plaza-sunset.webp`, `references/city-plaza-dusk-canal.webp`, and the stroll storyboard (local only). This page says what the plaza gets wrong today, what it should become, and the order of the work. It extends PLAN 4.10 and the Days 8 to 9 vibrance line; it changes no rule.
 
 ## 1. What the references do that the plaza does not

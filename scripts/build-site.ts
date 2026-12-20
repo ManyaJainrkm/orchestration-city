@@ -15,13 +15,27 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { canonicalJson, compile } from "@orchestration-city/compiler";
 import {
+  byOwnerCommits,
+  codeTotals,
+  detectCiWorkflows,
   fetchDaily,
+  fetchNote,
+  forkNote,
   github,
   repoCard,
+  repoNote,
   scoreContext,
   type Daily,
+  type Room,
 } from "@orchestration-city/pipeline";
-import { City, CodebaseIR, Manifest, type RepoCard } from "@orchestration-city/schema";
+import {
+  City,
+  CodebaseIR,
+  Manifest,
+  type ForkNote,
+  type RepoCard,
+  type RepoNote,
+} from "@orchestration-city/schema";
 import { readResolved } from "./resolved.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -44,6 +58,8 @@ const gen = join(out, "data", generationId);
 mkdirSync(join(gen, "scores"), { recursive: true });
 
 const halls: { id: string; title: string; repos: RepoCard[] }[] = [];
+// A hall needs code git blame credits to the owner; without any, the repo is a room instead.
+const demoted: Room[] = [];
 for (const hall of cfg.halls) {
   const repos: RepoCard[] = [];
   for (const repo of hall.repos.filter((r) => r.included)) {
@@ -52,6 +68,11 @@ for (const hall of cfg.halls) {
     if (!existsSync(irPath))
       throw new Error(`no IR for ${repo.owner}/${repo.name}; run pnpm analyze:repos`);
     const ir = CodebaseIR.parse(JSON.parse(readFileSync(irPath, "utf8")));
+    if (codeTotals(ir).ownerLines === 0) {
+      demoted.push({ owner: repo.owner, name: repo.name, place: "conservatoire" });
+      console.log(`${repo.owner}/${repo.name}: no code credited to the owner, a room instead`);
+      continue;
+    }
     const daily: Daily = offline
       ? {
           commitsInWindow: 0,
@@ -86,7 +107,42 @@ for (const hall of cfg.halls) {
   halls.push({ id: hall.id, title: hall.title, repos });
 }
 
-const city = City.parse({ siteVersion: 1, halls, classified: cfg.classified });
+// The Conservatoire and the bandstand: GitHub's facts only, and only with the owner's commits.
+const conservatoire: RepoNote[] = [];
+const bandstand: ForkNote[] = [];
+for (const room of [...cfg.rooms, ...demoted]) {
+  const at = `${room.owner}/${room.name}`;
+  if (offline) {
+    console.log(`${at}: ${room.place}, left out offline`);
+    continue;
+  }
+  const ciWorkflows = await detectCiWorkflows(gh, room.owner, room.name);
+  const facts = await fetchNote(gh, room, cfg.ownerLogin, {
+    now,
+    windowDays: cfg.activityWindowDays,
+    staleAfterDays: cfg.ciStaleAfterDays,
+    ciWorkflows,
+  });
+  const fork = room.place === "bandstand" ? forkNote(room, facts) : null;
+  const note = fork ?? (room.place === "conservatoire" ? repoNote(room, facts) : null);
+  if (!note) {
+    console.log(`${at}: left out, no commits of the owner's on its default branch`);
+    continue;
+  }
+  if (fork) bandstand.push(fork);
+  else conservatoire.push(note);
+  console.log(
+    `${at}: ${room.place}, ${String(note.ownerCommits.length)} of ${String(note.allCommits)} commits`,
+  );
+}
+
+const city = City.parse({
+  siteVersion: 1,
+  halls,
+  classified: cfg.classified,
+  conservatoire: byOwnerCommits(conservatoire),
+  bandstand: byOwnerCommits(bandstand),
+});
 writeFileSync(join(gen, "city.json"), canonicalJson(city));
 const manifest = Manifest.parse({
   siteVersion: 1,
