@@ -18,10 +18,8 @@ import {
   type Look,
   type Model,
   person,
-  type Piece,
   type Pose,
   SKIN,
-  type Tones,
 } from "./characters.ts";
 
 const BERET_GIRL: Look = {
@@ -422,139 +420,6 @@ export const PASSERS_BY: readonly string[] = [
 
 // --------------------------------------------------------------------------- the visitor
 
-/** The visitor, as in the approved sheet (visitorArt.ts): from behind, a ponytail and a red bow, navy coat, backpack. */
-const VISITOR_LOOK: Look = {
-  skin: SKIN.fair,
-  hair: { dark: "#39302d", base: "#524026", light: "#6a5124" },
-  style: "ponytail",
-  hat: "none",
-  coat: CLOTH.navy,
-  hem: 0.16,
-  skirt: CLOTH.plum,
-  legs: CLOTH.dark,
-  shoes: "#934e30",
-  held: "none",
-  build: 0.17,
-  scale: 0.95,
-};
-
-function visitorModel(): Model {
-  const m = person(VISITOR_LOOK);
-  const P: Piece[] = m.pieces.filter((p) => !(p.bone === "tail" && p.colour === "#ae3b41"));
-  const bow: Tones = { dark: "#84233b", base: "#ae3b41", light: "#ee828a" };
-  // A longer, fuller ponytail, lit where the sunset catches it.
-  P.push({
-    bone: "tail2",
-    shape: "box",
-    at: [0, -0.24, -0.005],
-    size: [0.06, 0.12, 0.06],
-    colour: "#6a5124",
-  });
-  P.push({
-    bone: "tail",
-    shape: "box",
-    at: [-0.03, -0.1, 0.0],
-    size: [0.03, 0.22, 0.095],
-    colour: "#934e30",
-  });
-  // The red bow at the top of the tail: two loops, a knot and two ends.
-  for (const s of [1, -1]) {
-    P.push({
-      bone: "tail",
-      shape: "box",
-      at: [s * 0.085, 0.03, -0.02],
-      size: [0.12, 0.09, 0.05],
-      colour: bow.base,
-      rot: [0, 0, s * 0.25],
-    });
-    P.push({
-      bone: "tail",
-      shape: "box",
-      at: [s * 0.1, 0.035, -0.046],
-      size: [0.05, 0.035, 0.01],
-      colour: bow.light,
-    });
-    P.push({
-      bone: "tail",
-      shape: "box",
-      at: [s * 0.04, -0.07, -0.02],
-      size: [0.035, 0.1, 0.03],
-      colour: bow.dark,
-      rot: [0, 0, s * 0.3],
-    });
-  }
-  P.push({
-    bone: "tail",
-    shape: "box",
-    at: [0, 0.03, -0.03],
-    size: [0.05, 0.06, 0.05],
-    colour: bow.dark,
-  });
-  // The backpack: body, flap, pocket, straps over the shoulders and two buckles.
-  P.push({
-    bone: "chest",
-    shape: "box",
-    at: [0, 0.15, -0.19],
-    size: [0.28, 0.32, 0.15],
-    colour: "#c88843",
-  });
-  P.push({
-    bone: "chest",
-    shape: "box",
-    at: [0, 0.27, -0.205],
-    size: [0.29, 0.09, 0.16],
-    colour: "#f5b669",
-  });
-  P.push({
-    bone: "chest",
-    shape: "box",
-    at: [0, 0.06, -0.27],
-    size: [0.19, 0.12, 0.03],
-    colour: "#a47926",
-  });
-  P.push({
-    bone: "chest",
-    shape: "box",
-    at: [0, 0.115, -0.286],
-    size: [0.19, 0.012, 0.01],
-    colour: "#866324",
-  });
-  for (const s of [1, -1]) {
-    P.push({
-      bone: "chest",
-      shape: "box",
-      at: [s * 0.1, 0.3, 0.0],
-      size: [0.045, 0.04, 0.27],
-      colour: "#866324",
-    });
-    P.push({
-      bone: "chest",
-      shape: "box",
-      at: [s * 0.1, 0.17, 0.123],
-      size: [0.045, 0.28, 0.01],
-      colour: "#866324",
-    });
-    P.push({
-      bone: "chest",
-      shape: "box",
-      at: [s * 0.08, 0.22, -0.283],
-      size: [0.03, 0.05, 0.01],
-      colour: "#ffe08a",
-    });
-  }
-  // A lit rim down the coat's sunny side.
-  P.push({
-    bone: "chest",
-    shape: "box",
-    at: [0.171, 0.23, 0],
-    size: [0.012, 0.46, 0.2],
-    colour: "#6b69c8",
-  });
-  return { pieces: P, scale: m.scale };
-}
-
-export const VISITOR_MODEL: Model = visitorModel();
-
 /** What the visitor is doing, from visitorMotion.ts. */
 export interface VisitorState {
   /** 0 standing, 1 running, more when sprinting. */
@@ -609,10 +474,11 @@ export function visitorPose(st: VisitorState): Pose {
     chest: [0.14 * g + breath + (st.gait > 1.1 ? 0.08 : 0), 0.13 * g * s, -st.lean * 0.12],
     hips: [0, -0.1 * g * s, st.shift * 0.05 * still],
     head: [-0.08 * g + st.headPitch, st.headYaw, 0.035 + st.lean * 0.1],
+    // Her long hair: it hangs at rest, lifts behind her as she runs and bounces each step.
     tail: [
-      0.35 + g * (0.4 + 0.2 * Math.sin(st.phase * 2 - 0.9)),
+      0.02 + g * (0.22 + 0.1 * Math.sin(st.phase * 2 - 0.9)),
       0,
-      -st.lean * 0.5 + 0.12 * g * Math.sin(st.phase - 0.7),
+      -st.lean * 0.25 + 0.08 * g * Math.sin(st.phase - 0.7),
     ],
     tail2: [
       0.08 + g * 0.35 * Math.sin(st.phase * 2 - 1.8),

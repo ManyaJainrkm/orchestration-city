@@ -40,7 +40,9 @@ export const BONES = [
 export type Bone = (typeof BONES)[number];
 
 /** Each bone's parent, and where its joint sits on the parent, in metres. */
-const SKELETON: Record<Bone, readonly [Bone | null, V3]> = {
+export type Skeleton = Record<Bone, readonly [Bone | null, V3]>;
+
+const SKELETON: Skeleton = {
   root: [null, [0, 0, 0]],
   hips: ["root", [0, 0.8, 0]],
   chest: ["hips", [0, 0.1, 0]],
@@ -100,10 +102,16 @@ export class Rig {
   private readonly a = new Vector3();
   private readonly b = new Vector3();
 
+  /** A figure with other proportions (the visitor's) can bring its own skeleton. */
+  private readonly skeleton: Skeleton;
+  constructor(skeleton: Skeleton = SKELETON) {
+    this.skeleton = skeleton;
+  }
+
   /** Places the skeleton for a pose, the root at `place` (position, heading, scale). */
   pose(pose: Pose, place: Matrix4): void {
     for (const bone of BONES) {
-      const [parent, at] = SKELETON[bone];
+      const [parent, at] = this.skeleton[bone];
       const r = pose.angles[bone];
       tmpE.set(r?.[0] ?? 0, r?.[1] ?? 0, r?.[2] ?? 0, "YXZ");
       tmpQ.setFromEuler(tmpE);

@@ -13,6 +13,7 @@ import {
   BoxGeometry,
   Color,
   CustomBlending,
+  DoubleSide,
   CylinderGeometry,
   DstColorFactor,
   IcosahedronGeometry,
@@ -20,6 +21,7 @@ import {
   type Material,
   Matrix4,
   MeshBasicMaterial,
+  type Mesh,
   MeshLambertMaterial,
   NoBlending,
   OneFactor,
@@ -34,7 +36,8 @@ import {
   Rig,
   type Shape,
 } from "./characters.ts";
-import { cast, VISITOR_MODEL, type VisitorState, visitorPose } from "./cast.ts";
+import { cast, type VisitorState, visitorPose } from "./cast.ts";
+import { VISITOR_SKELETON, visitorFigure, visitorShadow } from "./visitorFigure.ts";
 import { clock } from "./motion.ts";
 
 type XZ = readonly [number, number];
@@ -191,15 +194,6 @@ export function Crowd({
         },
       });
     }
-    list.push({
-      model: VISITOR_MODEL,
-      slots: slots(VISITOR_MODEL),
-      locate: () => visitor,
-      update: (_time, out) => {
-        placement(visitor.x, visitor.ground, visitor.z, visitor.heading, VISITOR_MODEL.scale, out);
-        return visitor.state ? visitorPose(visitor.state) : activityPose("stand", 0, 0);
-      },
-    });
     return { actors: list, counts };
   }, [strolls, scenes]);
 
@@ -244,10 +238,9 @@ export function Crowd({
       const dx = x - cx;
       const dz = z - cz;
       const d = Math.hypot(dx, dz);
-      const isVisitor = i === actors.length - 1;
       // Behind the camera (with a margin for the wide lens) or too far to see.
       const behind = d > 4 && (dx * fx + dz * fz) / d < -0.35;
-      if (!isVisitor && (d > FAR || behind)) {
+      if (d > FAR || behind) {
         if (!hidden.current[i]) {
           for (const [shape, index] of a.slots) meshes.current[shape]?.setMatrixAt(index, ZERO);
           hidden.current[i] = true;
@@ -255,7 +248,7 @@ export function Crowd({
         return;
       }
       const every = d < NEAR ? 1 : d < MID ? 2 : 4;
-      if (!isVisitor && !hidden.current[i] && (frame.current + i) % every !== 0) return;
+      if (!hidden.current[i] && (frame.current + i) % every !== 0) return;
       hidden.current[i] = false;
       const pose = a.update(time, place);
       rig.pose(pose, place);
@@ -273,6 +266,7 @@ export function Crowd({
 
   return (
     <>
+      <VisitorFigure />
       {ORDER.map((s) =>
         counts[s] ? (
           <instancedMesh
@@ -285,6 +279,64 @@ export function Crowd({
           />
         ) : null,
       )}
+    </>
+  );
+}
+
+// Her own smooth, rounded figure (visitorFigure.ts): colours in the vertices, lit like the
+// city, smooth-shaded so the pixel pass's palette snap turns the light into soft bands.
+const skin = new MeshLambertMaterial({
+  vertexColors: true,
+  side: DoubleSide,
+  blending: NoBlending,
+  opacity: 0,
+});
+
+/** The visitor: one mesh per bone, moved to the bone each frame. */
+function VisitorFigure() {
+  const parts = useMemo(() => visitorFigure(), []);
+  const shadow = useMemo(() => visitorShadow(), []);
+  const rig = useMemo(() => new Rig(VISITOR_SKELETON), []);
+  const place = useMemo(() => new Matrix4(), []);
+  const meshes = useRef<(Mesh | null)[]>([]);
+  const shadowMesh = useRef<Mesh>(null);
+  useFrame(() => {
+    placement(visitor.x, visitor.ground, visitor.z, visitor.heading, 1, place);
+    rig.pose(visitor.state ? visitorPose(visitor.state) : activityPose("stand", 0, 0), place);
+    parts.forEach((p, i) => {
+      const mesh = meshes.current[i];
+      const bone = rig.bones.get(p.bone);
+      if (!mesh || !bone) return;
+      mesh.matrix.copy(bone);
+      mesh.matrixWorldNeedsUpdate = true;
+    });
+    const sh = shadowMesh.current;
+    if (sh) {
+      sh.matrix.copy(place);
+      sh.matrixWorldNeedsUpdate = true;
+    }
+  });
+  return (
+    <>
+      {parts.map((p, i) => (
+        <mesh
+          key={p.bone}
+          ref={(el) => {
+            meshes.current[i] = el;
+          }}
+          geometry={p.geometry}
+          material={skin}
+          matrixAutoUpdate={false}
+          frustumCulled={false}
+        />
+      ))}
+      <mesh
+        ref={shadowMesh}
+        geometry={shadow}
+        material={shadowMaterial}
+        matrixAutoUpdate={false}
+        frustumCulled={false}
+      />
     </>
   );
 }
