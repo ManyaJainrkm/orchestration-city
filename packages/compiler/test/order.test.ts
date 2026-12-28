@@ -9,24 +9,28 @@ describe("reading order", () => {
   it("starts from entry points by kind, walking one entry point at a time", () => {
     const ir = buildIR({
       files: {
-        "app.py": [{ q: "route" }, { q: "worker" }, { q: "test_x" }, { q: "a" }, { q: "b" }],
+        "app.py": [{ q: "route" }, { q: "worker" }, { q: "a" }, { q: "b" }],
+        "test_app.py": [{ q: "fake_server" }, { q: "test_x" }],
       },
       calls: [
         ["app.py::route", "app.py::a"],
         ["app.py::worker", "app.py::b"],
       ],
       entries: [
-        ["app.py::test_x", "py-test-function"],
+        ["test_app.py::test_x", "py-test-function"],
+        ["test_app.py::fake_server", "py-route-decorator"],
         ["app.py::route", "py-route-decorator"],
         ["app.py::worker", "py-main-function"],
       ],
     });
     // script (worker) before route before test; each entry's callees before the next entry.
+    // A server that a test file starts is part of the test.
     expect(names(ir)).toEqual([
       "worker entry",
       "b resolved",
       "route entry",
       "a resolved",
+      "fake_server entry",
       "test_x entry",
     ]);
   });
@@ -72,8 +76,8 @@ describe("reading order", () => {
     expect(order.map((p) => p.id.split("::")[1])).toEqual(["<anon:1>", "main", "helper"]);
     const main = order.find((p) => p.id.endsWith("::main"));
     expect(main).toMatchObject({ lines: 7, branches: 3, loops: 1, maxNesting: 2, ownerLines: 3 });
-    // 3 of 7 lines is not a majority: the folded function plays as accompaniment.
-    expect(main?.melody).toBe(false);
+    // 3 of 7 lines is not a majority: the folded function is not the owner's, but it plays.
+    expect(main).toMatchObject({ mine: false, melody: true });
   });
 
   it("starts again from unreferenced code, then from unreached cycles", () => {
@@ -116,7 +120,7 @@ describe("reading order", () => {
     expect(order[1]?.callsItself).toBe(true);
   });
 
-  it("gives the melody only to the owner's own, non-template code", () => {
+  it("gives the melody to everyone's code but the starter template's, and knows the owner's", () => {
     const ir = buildIR({
       files: {
         "m.py": [
@@ -133,11 +137,12 @@ describe("reading order", () => {
       ],
       entries: [["m.py::main", "py-main-function"]],
     });
-    expect(readingOrder(ir).map((p) => `${p.id.split("::")[1] ?? ""} ${p.melody}`)).toEqual([
-      "main true",
-      "half false",
-      "mine true",
-      "starter false",
+    const said = readingOrder(ir).map((p) => [p.id.split("::")[1], p.melody, p.mine]);
+    expect(said).toEqual([
+      ["main", true, true],
+      ["half", true, false],
+      ["mine", true, true],
+      ["starter", false, true],
     ]);
   });
 });

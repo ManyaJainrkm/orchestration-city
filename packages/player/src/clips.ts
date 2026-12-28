@@ -1,4 +1,4 @@
-import { Score, TICKS_PER_BAR, type Note } from "@orchestration-city/schema";
+import { Score, type Note } from "@orchestration-city/schema";
 
 /**
  * Listening test clips (PLAN 6.2).
@@ -6,12 +6,17 @@ import { Score, TICKS_PER_BAR, type Note } from "@orchestration-city/schema";
 
 /** The first `bars` bars of a score: later notes and phrases are dropped, long ones cut. */
 export function excerpt(score: Score, bars: number): Score {
-  const end = Math.min(score.lengthTicks, bars * TICKS_PER_BAR);
+  const end = Math.min(score.lengthTicks, bars * score.barTicks);
   const keep = score.phrases.map((p, i) => ({ p, i })).filter(({ p }) => p.start < end);
   const index = new Map(keep.map(({ i }, j) => [i, j]));
+  const { middle } = score;
   return Score.parse({
     ...score,
     lengthTicks: end,
+    middle:
+      middle && middle.start < end
+        ? { ...middle, length: Math.min(middle.length, end - middle.start) }
+        : null,
     phrases: keep.map(({ p }) => ({ ...p, length: Math.min(p.length, end - p.start) })),
     notes: score.notes
       .filter((n) => n.start < end)
@@ -24,42 +29,33 @@ export function excerpt(score: Score, bars: number): Score {
 }
 
 /**
- * The control clip: the same notes in every way except pitch order. Within each voice the
+ * The control clip: the same notes in every way except pitch order. Within each section the
  * pitches of the code-derived notes are shuffled (a seeded shuffle), so the instruments,
  * tempo, length, note count, durations, register range and velocities all match; only the
- * pitch sequence loses its structure. Notes sounding together on one voice in unison stay
- * together. The continuo is the same in both clips (D29).
+ * pitch sequence loses its structure. The continuo is the same in both clips (D29).
  */
 export function control(score: Score, seed: number): Score {
   const rng = mulberry32(seed);
-  // One event per voice, start and pitch: unison doublings move together.
-  const key = (n: Note) => `${n.voice} ${String(n.start)} ${String(n.pitch)}`;
-  const voices = new Map<Note["voice"], Set<string>>();
-  for (const n of score.notes) {
-    if (n.phrase === null) continue;
-    voices.set(n.voice, (voices.get(n.voice) ?? new Set<string>()).add(key(n)));
-  }
-  const newPitch = new Map<string, number>();
-  for (const set of voices.values()) {
-    const events = [...set];
-    const pitches = events.map((e) => Number(e.split(" ")[2]));
-    for (let i = pitches.length - 1; i > 0; i--) {
+  const pitches = new Map<number, number[]>();
+  for (const n of score.notes)
+    if (n.phrase !== null) pitches.set(n.player, [...(pitches.get(n.player) ?? []), n.pitch]);
+  for (const list of pitches.values())
+    for (let i = list.length - 1; i > 0; i--) {
       const j = rng() % (i + 1);
-      [pitches[i], pitches[j]] = [pitches[j] ?? 0, pitches[i] ?? 0];
+      [list[i], list[j]] = [list[j] ?? 0, list[i] ?? 0];
     }
-    events.forEach((e, i) => newPitch.set(e, pitches[i] ?? 0));
+  const notes: Note[] = score.notes
+    .map((n) => (n.phrase === null ? n : { ...n, pitch: pitches.get(n.player)?.pop() ?? n.pitch }))
+    .sort((a, b) => a.start - b.start || a.player - b.player || a.pitch - b.pitch);
+  // Two notes of a section that now start together on one pitch would be one note: move the
+  // second to an octave where nobody of the section starts.
+  const taken = new Set<string>();
+  for (const n of notes) {
+    const key = () => [n.start, n.player, n.pitch].join(" ");
+    while (taken.has(key())) n.pitch += n.pitch < 72 ? 12 : -12;
+    taken.add(key());
   }
-  const voiceOrder: Note["voice"][] = ["violin1", "violin2", "viola", "cello", "bass"];
-  const notes = score.notes
-    .map((n) => (n.phrase === null ? n : { ...n, pitch: newPitch.get(key(n)) ?? n.pitch }))
-    .sort(
-      (a, b) =>
-        a.start - b.start ||
-        voiceOrder.indexOf(a.voice) - voiceOrder.indexOf(b.voice) ||
-        a.pitch - b.pitch ||
-        a.player - b.player,
-    );
-  // Times are unchanged, so no player overlaps itself; the schema re-checks the order.
+  notes.sort((a, b) => a.start - b.start || a.player - b.player || a.pitch - b.pitch);
   return Score.parse({ ...score, notes });
 }
 

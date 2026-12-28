@@ -31,7 +31,11 @@ export interface Playable {
   callsItself: boolean;
   /** In a cycle of resolved calls with other playable symbols. */
   inCycle: boolean;
-  /** The owner's code, reached from somewhere: it plays the melody. */
+  /** How many functions of the repo it calls; a call that could go to several counts once. */
+  calls: number;
+  /** Blame credits the owner with more than half of its lines. */
+  mine: boolean;
+  /** The repo's own code, by anyone, reached from somewhere (or all of it, when none is). */
   melody: boolean;
 }
 
@@ -77,6 +81,8 @@ export function readingOrder(ir: CodebaseIR): Playable[] {
       entryKinds: [],
       callsItself: false,
       inCycle: false,
+      calls: 0,
+      mine: false,
       melody: false,
     });
   }
@@ -111,14 +117,24 @@ export function readingOrder(ir: CodebaseIR): Playable[] {
       add(e.kind === "resolved" ? resolved : inferred, from, target);
       add(incoming, target, from);
     }
+    const p = playable.get(from);
+    if (p !== undefined && e.kind === "inferred") p.calls++;
+  }
+  for (const [from, targets] of resolved) {
+    const p = playable.get(from);
+    if (p !== undefined) p.calls += [...targets].filter((t) => playable.has(t)).length;
   }
 
   // 3. Entry points, by kind then ID. An entry class's methods count as entry points:
-  //    the runtime calls them.
+  //    the runtime calls them. Whatever starts in a file of tests comes last, with the tests.
+  const tests = new Set(
+    ir.entryPoints.filter((e) => e.kind === "test").map((e) => splitSymbolId(e.symbol).path),
+  );
   const rank = new Map<string, number>();
   const kinds = new Map<string, Set<EntryKind>>();
   const mark = (id: string, kind: EntryKind) => {
-    const r = ENTRY_KIND_ORDER.indexOf(kind);
+    const inTests = tests.has(splitSymbolId(id).path);
+    const r = ENTRY_KIND_ORDER.indexOf(inTests ? "test" : kind);
     rank.set(id, Math.min(rank.get(id) ?? r, r));
     kinds.set(id, (kinds.get(id) ?? new Set<EntryKind>()).add(kind));
   };
@@ -173,14 +189,20 @@ export function readingOrder(ir: CodebaseIR): Playable[] {
     walk(id, callers.some((c) => resolved.get(c)?.has(id)) ? "resolved" : "inferred");
   }
 
-  // 5. Cycles of resolved calls, and who plays the melody.
+  // 5. Cycles of resolved calls, and what plays the melody.
   const inCycle = new Set(cycles(playable, resolved).flat());
   for (const p of order) {
     p.inCycle = inCycle.has(p.id);
-    p.melody = 2 * p.ownerLines > p.lines && !p.template && p.reach !== "unreferenced";
+    p.mine = 2 * p.ownerLines > p.lines;
+    p.melody = written(p) && p.reach !== "unreferenced";
   }
+  // Nothing is reached from anywhere (a repo of loose helpers): it all plays.
+  if (!order.some((p) => p.melody)) for (const p of order) p.melody = written(p);
   return order;
 }
+
+/** Someone wrote it for this repo: it did not come with a starter template. */
+const written = (p: Playable) => p.lines > 0 && !p.template;
 
 /**
  * Every symbol's node in the reading: an anonymous function maps to its nearest named

@@ -14,9 +14,12 @@ export interface Region {
   volumeDb: number;
   /** Round-robin position, 1-based; 0 when the region always plays. */
   seq: number;
+  /** How sharp the recording itself is, in cents (scripts/tune-sounds.ts); the player undoes it. */
+  cents?: number;
 }
 
-export interface Instrument {
+/** One instrument's recordings. */
+export interface Samples {
   /** Folder of the samples, "/"-separated, relative to the library root. */
   folder: string;
   /** Seconds the note takes to fade after it ends. */
@@ -26,8 +29,8 @@ export interface Instrument {
   regions: Region[];
 }
 
-export function parseSfz(text: string): Instrument {
-  const instrument: Instrument = { folder: "", release: 0.5, seqLength: 1, regions: [] };
+export function parseSfz(text: string): Samples {
+  const instrument: Samples = { folder: "", release: 0.5, seqLength: 1, regions: [] };
   let seq = 0;
   let region: Region | null = null;
   const lines = text.split(/\r?\n/).map((l) => l.replace(/\/\/.*$/, "").trim());

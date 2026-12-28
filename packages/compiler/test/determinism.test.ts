@@ -40,14 +40,12 @@ const ir = buildIR({
   entries: [["app.py::main", "py-main-function"]],
 });
 const context: ScoreContext = {
-  key: { tonic: "E", mode: "minor" },
-  bpm: 120,
   commitsInWindow: 20,
   ci: { state: "failing", consecutiveFailures: 2 },
 };
 
 describe("determinism", () => {
-  it("gives byte-identical scores in two separate processes", () => {
+  it("gives byte-identical scores in two separate processes", { timeout: 60_000 }, () => {
     const dir = mkdtempSync(join(tmpdir(), "score-"));
     writeFileSync(join(dir, "ir.json"), JSON.stringify(ir));
     writeFileSync(join(dir, "context.json"), JSON.stringify(context));
@@ -80,7 +78,7 @@ describe("determinism", () => {
     const devices = new Set(score.phrases.flatMap((p) => p.devices));
     expect([...devices].sort()).toEqual(["canon", "ostinato", "trade", "unison"]);
     expect(new Set(score.phrases.map((p) => p.role))).toEqual(
-      new Set(["melody", "echo", "accompaniment"]),
+      new Set(["theme", "melody", "echo", "accompaniment"]),
     );
   });
 });

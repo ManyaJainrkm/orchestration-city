@@ -1,29 +1,42 @@
-import type { ScoreContext } from "@orchestration-city/schema";
+import { BEAT, type Instrument, type Score, type ScoreContext } from "@orchestration-city/schema";
 import { describe, expect, it } from "vitest";
-import { compile, motifFor } from "../src/compile.ts";
-import { buildIR, type Fn } from "./build-ir.ts";
+import { compile, TUNING } from "../src/compile.ts";
+import { buildIR, type Desc, type Fn } from "./build-ir.ts";
 
 const CTX: ScoreContext = {
-  key: { tonic: "E", mode: "minor" },
-  bpm: 120,
   commitsInWindow: 0,
   ci: { state: "no-ci", consecutiveFailures: 0 },
 };
 const ctx = (over: Partial<ScoreContext>): ScoreContext => ({ ...CTX, ...over });
 
 /** main calls each named function in turn; all in m.py unless the name has a "path::" prefix. */
-function chain(fns: Fn[], extra: Record<string, Fn[]> = {}) {
+function chain(fns: Fn[], extra: Partial<Desc> = {}) {
   return buildIR({
-    files: { "m.py": [{ q: "main", lines: 2 }, ...fns], ...extra },
-    calls: fns.filter((f) => !f.q.includes("/")).map((f) => ["m.py::main", `m.py::${f.q}`]),
+    files: { "m.py": [{ q: "main", lines: 2 }, ...fns] },
+    calls: fns.map((f) => ["m.py::main", `m.py::${f.q}`]),
     entries: [["m.py::main", "py-main-function"]],
+    ...extra,
   });
 }
-const phrases = (score: ReturnType<typeof compile>) =>
-  score.phrases.map((p) => `${p.symbol.split("::")[1] ?? ""} ${p.role} ${p.start}+${p.length}`);
+const nameOf = (symbol: string | null) => symbol?.split("::")[1] ?? "theme";
+const bar = (score: Score, tick: number) => tick / score.barTicks;
+const form = (score: Score) =>
+  score.phrases.map(
+    (p) => `${nameOf(p.symbol)} ${p.role} ${bar(score, p.start)}+${bar(score, p.length)}`,
+  );
+const phraseIndex = (score: Score, name: string) =>
+  score.phrases.findIndex((p) => nameOf(p.symbol) === name);
+const playedBy = (score: Score, phrase: number, instrument: Instrument) =>
+  score.notes.filter(
+    (n) => n.phrase === phrase && playerOf(score, n.player)?.instrument === instrument,
+  );
+const playerOf = (score: Score, i: number) => {
+  const p = score.players[i];
+  return p?.kind === "beat" ? undefined : p;
+};
 
 describe("form", () => {
-  it("packs short and long phrases into 4-bar periods, echoing a short one left alone", () => {
+  it("opens and closes with the theme, and packs phrases into 4-bar periods between", () => {
     const score = compile(
       chain([
         { q: "a", lines: 13 },
@@ -33,144 +46,193 @@ describe("form", () => {
       ]),
       CTX,
     );
-    expect(phrases(score)).toEqual([
-      "main melody 0+32",
-      "main echo 32+32", // a is long, so main's half period is answered
-      "a melody 64+64",
-      "b melody 128+32",
-      "c melody 160+32",
-      "d melody 192+32",
-      "d echo 224+32", // the last period is completed the same way
+    expect(form(score)).toEqual([
+      "theme theme 0+4",
+      "main melody 4+2",
+      "main echo 6+2", // a is long, so main's half period is answered
+      "a melody 8+4",
+      "b melody 12+2",
+      "c melody 14+2",
+      "d melody 16+2",
+      "d echo 18+2", // the last period is completed the same way
+      "theme theme 20+4",
     ]);
-    expect(score.lengthTicks).toBe(256);
+    expect(score.lengthTicks).toBe(24 * 16);
   });
 
-  it("stops at 8 periods", () => {
-    const fns = Array.from({ length: 20 }, (_, i) => ({
-      q: `f${String(i).padStart(2, "0")}`,
-      lines: 20,
-    }));
-    const score = compile(chain(fns), CTX);
-    expect(score.lengthTicks).toBe(8 * 64);
-    expect(score.phrases.filter((p) => p.role === "melody")).toHaveLength(8);
+  it("plays about a minute and a half of a long repo, whatever the speed", () => {
+    const fns = (lines: number) =>
+      Array.from({ length: 40 }, (_, i) => ({ q: `f${String(i).padStart(2, "0")}`, lines }));
+    const seconds = (s: Score) => (s.lengthTicks * 15) / s.bpm;
+    const slow = compile(chain(fns(30)), CTX);
+    const quick = compile(chain(fns(3)), CTX);
+    expect(quick.bpm).toBeGreaterThan(slow.bpm);
+    for (const s of [slow, quick]) {
+      expect(seconds(s)).toBeGreaterThan(80);
+      expect(seconds(s)).toBeLessThan(120);
+    }
   });
 
-  it("ends on E: the last period closes on the tonic chord", () => {
-    const score = compile(chain([{ q: "a", lines: 20 }]), CTX);
-    const bass = score.notes.filter((n) => n.voice === "bass");
-    expect(bass.at(-1)?.pitch).toBe(40); // E2
-    // Period 1 of 2 is the last, so type B: i iv v i.
-    expect(bass.filter((n) => n.start >= 64).map((n) => n.pitch)).toEqual([40, 45, 47, 40]);
+  it("ends at home: the last bass note is the key note", () => {
+    const score = compile(chain([{ q: "a", lines: 20 }], { repo: "gallery" }), CTX);
+    const bass = score.notes.filter((n) => n.player === 0);
+    expect(score.key.tonic).toBe("G");
+    // Held for the whole bar, after a bar of the dominant.
+    expect(bass.at(-1)).toMatchObject({ length: 16 });
+    expect(bass.slice(-3).map((n) => n.pitch % 12)).toEqual([2, 9, 7]);
   });
 
-  it("plays nothing when none of the owner's code is reached", () => {
-    const ir = chain([{ q: "a", lines: 4, owner: 0 }]);
+  it("plays a repo nothing starts, and one others wrote, and is silent only without code", () => {
+    const loose = buildIR({ files: { "m.py": [{ q: "helper", lines: 4 }] } });
+    expect(form(compile(loose, CTX))).toContain("helper melody 4+2");
     const theirs = buildIR({
       files: { "m.py": [{ q: "main", owner: 0 }] },
       entries: [["m.py::main", "py-main-function"]],
     });
-    expect(compile(ir, CTX).lengthTicks).toBeGreaterThan(0);
-    expect(compile(theirs, CTX)).toMatchObject({ lengthTicks: 0, phrases: [], notes: [] });
+    expect(form(compile(theirs, CTX))).toContain("main melody 4+2");
+    const starter = buildIR({ files: { "m.py": [{ q: "main", template: true }] } });
+    expect(compile(starter, CTX)).toMatchObject({ lengthTicks: 0, phrases: [], notes: [] });
+  });
+
+  it("keeps the middle for the owner's code when others wrote most", () => {
+    const names = Array.from({ length: 30 }, (_, i) => `f${String(i).padStart(2, "0")}`);
+    const team = (mine: string[]) => {
+      const fns = names.map((q) => ({ q, lines: 20, owner: mine.includes(q) ? 20 : 0 }));
+      return compile(
+        chain(fns, { files: { "m.py": [{ q: "main", lines: 2, owner: 0 }, ...fns] } }),
+        CTX,
+      );
+    };
+    const during = (s: Score) =>
+      s.phrases
+        .filter((p) => p.role === "melody" && p.start >= (s.middle?.start ?? Infinity))
+        .filter((p) => p.start < (s.middle?.start ?? 0) + (s.middle?.length ?? 0))
+        .map((p) => nameOf(p.symbol));
+    // f00 is the owner's too, and waits for the middle; f27 would never have been reached.
+    const two = team(["f00", "f27"]);
+    expect(two.middle?.owners).toBe(true);
+    expect(during(two)).toEqual(["f00", "f27"]);
+    expect(two.phrases[phraseIndex(two, "f01")]?.start).toBeLessThan(two.middle?.start ?? 0);
+    // With most of it theirs, the owner's code is everywhere, and the middle just goes on.
+    const most = team(names.slice(0, 25));
+    expect(most.middle?.owners).toBe(false);
+    const heard = most.phrases.filter((p) => p.role === "melody").map((p) => nameOf(p.symbol));
+    expect(heard).toEqual(["main", ...names].slice(0, heard.length));
+    // Short pieces have no middle.
+    expect(compile(chain([{ q: "a", lines: 20 }]), CTX).middle).toBeNull();
   });
 });
 
 describe("devices", () => {
-  it("plays a self call as a canon an octave lower, half a bar later", () => {
+  const two: Desc["files"] = {
+    "a/m.py": [
+      { q: "main", lines: 2 },
+      { q: "x", lines: 2 },
+      { q: "y", lines: 2 },
+    ],
+    "b/n.ts": [{ q: "far", lines: 2 }],
+  };
+
+  it("plays a self call as a canon: the next section enters half a bar later", () => {
     const ir = buildIR({
-      files: { "m.py": [{ q: "main", lines: 2 }] },
-      calls: [["m.py::main", "m.py::main"]],
-      entries: [["m.py::main", "py-main-function"]],
+      files: two,
+      calls: [["a/m.py::main", "a/m.py::main"]],
+      entries: [["a/m.py::main", "py-main-function"]],
     });
     const score = compile(ir, CTX);
-    expect(score.phrases[0]?.devices).toEqual(["canon"]);
-    const melody = score.notes.filter((n) => n.voice === "violin1" && n.phrase === 0);
-    const canon = score.notes.filter((n) => n.voice === "violin2" && n.phrase === 0);
-    const first = melody[0];
-    expect(canon[0]).toMatchObject({
-      start: (first?.start ?? 0) + 8,
-      pitch: (first?.pitch ?? 0) - 12,
-    });
-    expect(canon.every((n) => n.start + n.length <= 32)).toBe(true);
+    const main = phraseIndex(score, "main");
+    expect(score.phrases[main]?.devices).toEqual(["canon"]);
+    const [lead, answer] = [playedBy(score, main, "harp"), playedBy(score, main, "violin")];
+    expect(answer[0]?.start).toBe((lead[0]?.start ?? 0) + 8);
+    expect(answer.length).toBeGreaterThan(0);
+    // The same tune, except where the chord has moved on in the meantime.
+    const same = answer.filter((n, i) => Math.abs(n.pitch - (lead[i]?.pitch ?? 0)) % 12 === 0);
+    expect(same.length).toBeGreaterThan(answer.length / 2);
   });
 
-  it("trades bars between violins for a cycle, and adds an ostinato for loops", () => {
+  it("trades bars between sections for a cycle, and adds an ostinato for loops", () => {
     const ir = buildIR({
       files: {
-        "m.py": [
+        "a/m.py": [
           { q: "main", lines: 2 },
           { q: "ping", lines: 20, loops: 1 },
           { q: "pong", lines: 2 },
         ],
+        "b/n.ts": [{ q: "far", lines: 2 }],
+        "c/n.go": [{ q: "away", lines: 2 }],
       },
       calls: [
-        ["m.py::main", "m.py::ping"],
-        ["m.py::ping", "m.py::pong"],
-        ["m.py::pong", "m.py::ping"],
+        ["a/m.py::main", "a/m.py::ping"],
+        ["a/m.py::ping", "a/m.py::pong"],
+        ["a/m.py::pong", "a/m.py::ping"],
       ],
-      entries: [["m.py::main", "py-main-function"]],
+      entries: [["a/m.py::main", "py-main-function"]],
     });
     const score = compile(ir, CTX);
-    const ping = score.phrases.findIndex((p) => p.symbol.endsWith("::ping"));
-    expect(score.phrases[ping]?.devices).toEqual(["ostinato", "trade"]);
+    const ping = phraseIndex(score, "ping");
     const start = score.phrases[ping]?.start ?? 0;
-    const voiceInBar = (bar: number) =>
-      new Set(
-        score.notes
-          .filter((n) => n.phrase === ping && n.voice.startsWith("violin"))
-          .filter((n) => Math.floor((n.start - start) / 16) === bar)
-          .map((n) => n.voice),
-      );
-    expect([0, 1, 2, 3].map((b) => [...voiceInBar(b)])).toEqual([
-      ["violin1"],
-      ["violin2"],
-      ["violin1"],
-      ["violin2"],
-    ]);
-    expect(score.notes.filter((n) => n.phrase === ping && n.voice === "viola")).toHaveLength(32);
+    expect(score.phrases[ping]?.devices).toEqual(["ostinato", "trade"]);
+    const bars = (i: Instrument) => [
+      ...new Set(playedBy(score, ping, i).map((n) => Math.floor((n.start - start) / 16))),
+    ];
+    expect(bars("harp")).toEqual([0, 2]);
+    expect(bars("violin")).toEqual([1, 3]);
+    expect(playedBy(score, ping, "cello")).toHaveLength(32); // the figure, going round
   });
 
-  it("doubles duplicated code in unison from its own files, and plays the group once", () => {
+  it("doubles duplicated code from its own sections, and plays the group once", () => {
     const ir = buildIR({
       files: {
-        "m.py": [
+        "a/m.py": [
           { q: "main", lines: 2 },
           { q: "copy", lines: 6, fp: "ab" },
         ],
-        "x.py": [{ q: "copy", lines: 6, fp: "ab" }],
+        "b/x.ts": [{ q: "copy", lines: 6, fp: "ab" }],
       },
       calls: [
-        ["m.py::main", "m.py::copy"],
-        ["m.py::main", "x.py::copy"],
+        ["a/m.py::main", "a/m.py::copy"],
+        ["a/m.py::main", "b/x.ts::copy"],
       ],
-      entries: [["m.py::main", "py-main-function"]],
+      entries: [["a/m.py::main", "py-main-function"]],
     });
     const score = compile(ir, CTX);
-    expect(phrases(score)).toEqual(["main melody 0+32", "copy melody 32+32"]);
-    expect(score.phrases[1]?.devices).toEqual(["unison"]);
-    const line = (path: string) => {
-      const player = score.players.findIndex((p) => p.kind === "file" && p.path === path);
-      return score.notes
-        .filter((n) => n.phrase === 1 && n.player === player)
-        .map((n) => [n.start, n.pitch]);
-    };
-    expect(line("x.py")).toEqual(line("m.py"));
-    expect(line("x.py").length).toBeGreaterThan(0);
+    expect(score.phrases.filter((p) => nameOf(p.symbol) === "copy")).toHaveLength(1);
+    const copy = phraseIndex(score, "copy");
+    expect(score.phrases[copy]?.devices).toEqual(["unison"]);
+    const times = (i: Instrument) => playedBy(score, copy, i).map((n) => n.start);
+    expect(times("violin")).toEqual(times("harp"));
+    expect(times("violin").length).toBeGreaterThan(0);
   });
 });
 
-describe("motif identity", () => {
-  it("depends on the full stable ID, so the same name in two repos differs", () => {
-    const a = motifFor("manyajainrkm/sage-project/src/app.tsx::App", 0);
-    const b = motifFor("manyajainrkm/venn-connections/src/app.tsx::App", 0);
-    expect(motifFor("manyajainrkm/sage-project/src/app.tsx::App", 0)).toEqual(a);
-    expect(a).not.toEqual(b);
+describe("what makes a function's tune", () => {
+  const tune = (fn: Fn, name = "r") => {
+    const score = compile(chain([fn], { repo: name }), CTX);
+    const i = phraseIndex(score, fn.q);
+    const start = score.phrases[i]?.start ?? 0;
+    return score.notes
+      .filter((n) => n.phrase === i)
+      .map((n) => ({ on: n.start - start, length: n.length, pitch: n.pitch }));
+  };
+  const rhythm = (t: ReturnType<typeof tune>) => t.map((n) => `${n.on}+${n.length}`).join(" ");
+  const mean = (t: ReturnType<typeof tune>) => t.reduce((s, n) => s + n.pitch, 0) / t.length;
+
+  it("spells its name, so another name is another tune", () => {
+    expect(tune({ q: "bach", lines: 20 })).not.toEqual(tune({ q: "dead", lines: 20 }));
+    expect(tune({ q: "bach", lines: 20 })).toEqual(tune({ q: "bach", lines: 20 }));
   });
 
-  it("keeps a motif when the structure changes, varying only its rhythm level", () => {
-    const one = motifFor("o/r/m.py::f", 0);
-    const two = motifFor("o/r/m.py::f", 7);
-    expect(two.contour).toEqual(one.contour);
-    expect(two.tone).toBe(one.tone);
+  it("changes its rhythm with its branches and its height with its nesting", () => {
+    const plain = tune({ q: "bach", lines: 20 });
+    expect(rhythm(tune({ q: "bach", lines: 20, branches: 7 }))).not.toBe(rhythm(plain));
+    // One tune can sit a little lower than another, so the height is that of several together.
+    const height = (nesting: number) => {
+      const names = ["bach", "load_file", "render", "get_user", "parse", "draw", "save", "bead"];
+      return (
+        names.reduce((sum, q) => sum + mean(tune({ q, lines: 20, nesting })), 0) / names.length
+      );
+    };
+    expect(height(3)).toBeGreaterThan(height(0) + 5);
   });
 });
 
@@ -178,91 +240,58 @@ describe("daily layers", () => {
   const ir = buildIR({
     files: {
       "m.py": [{ q: "main", lines: 20 }],
-      "lib.py": [
-        { q: "t1", owner: 0 },
-        { q: "t2", owner: 0 },
-        { q: "t3", owner: 0 },
-      ],
+      "lib.py": [{ q: "t1" }, { q: "t2" }, { q: "t3" }], // nothing calls these
     },
-    calls: [
-      ["m.py::main", "lib.py::t1"],
-      ["m.py::main", "lib.py::t2"],
-      ["m.py::main", "lib.py::t3"],
-    ],
     entries: [["m.py::main", "py-main-function"]],
   });
   const accompaniment = (commits: number) =>
     compile(ir, ctx({ commitsInWindow: commits }))
       .phrases.filter((p) => p.role === "accompaniment")
-      .map((p) => p.symbol.split("::")[1]);
+      .map((p) => nameOf(p.symbol));
 
-  it("adds accompaniment lines with commits, never touching the melody", () => {
+  it("adds held lines with commits, never touching the melody", () => {
     expect(accompaniment(0)).toEqual([]);
     expect(accompaniment(4)).toEqual(["t1"]);
     expect(accompaniment(15)).toEqual(["t1", "t2"]);
-    const melody = (commits: number) =>
-      compile(ir, ctx({ commitsInWindow: commits }))
-        .notes.filter((n) => n.voice === "violin1")
-        .map(({ player: _seat, ...n }) => n); // seats move when accompaniment files join
+    const melody = (commits: number) => {
+      const score = compile(ir, ctx({ commitsInWindow: commits }));
+      const main = phraseIndex(score, "main");
+      return score.notes.filter((n) => n.phrase === main).map(({ phrase: _, ...n }) => n);
+    };
     expect(melody(40)).toEqual(melody(0));
   });
 
-  it("plays the continuo in half notes from fullness 2", () => {
-    const bass = (commits: number) =>
-      compile(ir, ctx({ commitsInWindow: commits })).notes.filter((n) => n.voice === "bass").length;
-    expect([bass(0), bass(4), bass(5)]).toEqual([4, 4, 8]);
+  it("has a light beat only when there were commits lately, fuller with more of them", () => {
+    const beat = (commits: number) => {
+      const score = compile(ir, ctx({ commitsInWindow: commits }));
+      const player = score.players.findIndex((p) => p.kind === "beat");
+      return { score, player, notes: score.notes.filter((n) => n.player === player) };
+    };
+    expect(beat(0).player).toBe(-1);
+    const one = beat(1);
+    expect(one.player).toBe(one.score.players.length - 1);
+    const struck = (commits: number) => new Set(beat(commits).notes.map((n) => n.pitch));
+    expect(struck(1)).toEqual(new Set([BEAT.shaker, BEAT.drum]));
+    expect(struck(5).size).toBe(3);
+    expect(struck(15).size).toBe(4);
+    // It waits for the code, and leaves the last chord with one stroke.
+    const { barTicks, lengthTicks } = one.score;
+    expect(one.notes[0]?.start).toBe(4 * barTicks);
+    const end = one.notes.filter((n) => n.start >= lengthTicks - barTicks);
+    expect(new Set(end.map((n) => n.start))).toEqual(new Set([lengthTicks - barTicks]));
   });
 
-  it("detunes players only while CI is failing, alternating sharp and flat", () => {
-    const cents = (state: ScoreContext["ci"]["state"], failures: number) =>
-      compile(
-        ir,
-        ctx({ commitsInWindow: 4, ci: { state, consecutiveFailures: failures } }),
-      ).players.map((p) => p.detuneCents);
-    expect(cents("failing", 3)).toEqual([0, 20, -20]);
-    expect(cents("failing", 9)).toEqual([0, 30, -30]);
-    for (const state of ["passing", "in-progress", "no-ci", "stale-unknown"] as const) {
-      expect(cents(state, 0)).toEqual([0, 0, 0]);
-    }
-  });
-
-  it("moves every pitch to the hall's tonic", () => {
-    const inE = compile(ir, CTX).notes.map((n) => n.pitch);
-    const inA = compile(ir, ctx({ key: { tonic: "A", mode: "minor" } })).notes.map((n) => n.pitch);
-    expect(inA).toEqual(inE.map((p) => p + 5));
+  it("never lets CI change a note: a failing repo is told, not played (D58)", () => {
+    const notes = (state: ScoreContext["ci"]["state"], consecutiveFailures: number) =>
+      compile(ir, ctx({ ci: { state, consecutiveFailures } })).notes;
+    expect(notes("failing", 9)).toEqual(notes("passing", 0));
   });
 });
 
-describe("players", () => {
-  it("seats the first 12 files to play and puts the rest on the back desk", () => {
-    const files: Record<string, Fn[]> = {};
-    const calls: [string, string][] = [];
-    for (let i = 0; i < 15; i++) {
-      const path = `f${String(i).padStart(2, "0")}.py`;
-      files[path] = [{ q: "run", lines: 2 }];
-      calls.push(["m.py::main", `${path}::run`]);
-    }
-    const ir = buildIR({
-      files: { "m.py": [{ q: "main", lines: 2 }], ...files },
-      calls,
-      entries: [["m.py::main", "py-main-function"]],
-    });
-    const score = compile(ir, CTX);
-    expect(score.players.map((p) => (p.kind === "file" ? p.path : p.kind))).toEqual([
-      "continuo",
-      "f00.py",
-      "f01.py",
-      "f02.py",
-      "f03.py",
-      "f04.py",
-      "f05.py",
-      "f06.py",
-      "f07.py",
-      "f08.py",
-      "f09.py",
-      "f10.py",
-      "m.py",
-      "back-desk",
-    ]);
+describe("tuning", () => {
+  it("keeps every loudness a MIDI velocity, whatever adds up", () => {
+    const { velocity, arc, downbeatAccent, finale } = TUNING;
+    const most = Math.max(velocity.entry + Math.max(...(arc[4] ?? [])), velocity.theme + finale);
+    expect(most + downbeatAccent).toBeLessThanOrEqual(127);
   });
 });
