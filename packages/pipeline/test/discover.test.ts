@@ -324,6 +324,33 @@ describe("resolveConfig", () => {
     expect(gh.asked.some((u) => u.includes("agentic-ai") || u.includes("/setu/"))).toBe(false);
   });
 
+  it("follows a repo that was renamed, so it is never in the city twice", async () => {
+    const cfg = config();
+    const [hall] = cfg.halls;
+    hall?.repos.push({
+      owner: "ManyaJainrkm",
+      name: "Old-Portfolio",
+      ownership: "own",
+      included: true,
+      template: { paths: ["js/util.js"], symbols: [] },
+    });
+    cfg.live = { "ManyaJainrkm/Old-Portfolio": "https://example.org/" };
+    const gh = fakeGitHub({
+      ...table,
+      // GitHub forwards the old name to the repo.
+      [`${api}/repos/ManyaJainrkm/Old-Portfolio`]: { name: "Portfolio" },
+    });
+    const { config: out, report } = await resolveConfig(gh, cfg, NOW);
+    const same = out.halls[0]?.repos.filter((r) => /portfolio/i.test(r.name)) ?? [];
+    expect(same).toHaveLength(1);
+    expect(same[0]).toMatchObject({ name: "Portfolio", template: { paths: ["js/util.js"] } });
+    expect(out.live).toEqual({ "ManyaJainrkm/Portfolio": "https://example.org/" });
+    expect(report.some((l) => l.startsWith("renamed manyajainrkm/old-portfolio"))).toBe(true);
+    // The file as written is left alone, and repos GitHub lists are not asked about.
+    expect(cfg.halls[0]?.repos.some((r) => r.name === "Old-Portfolio")).toBe(true);
+    expect(gh.asked).not.toContain(`${api}/repos/ManyaJainrkm/Sage-Project`);
+  });
+
   it("keeps a new repo out until it is minAgeDays old", async () => {
     const early = new Date("2026-12-16T23:59:59Z");
     const { config: out } = await resolveConfig(fakeGitHub(table), config(), early);

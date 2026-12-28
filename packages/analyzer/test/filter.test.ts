@@ -17,11 +17,25 @@ describe("languageOf", () => {
     ["lib/a.mjs", "javascript"],
     ["lib/a.cjs", "javascript"],
     ["ui/A.jsx", "jsx"],
+    ["app/src/Main.java", "java"],
+    ["app/Main.kt", "kotlin"],
+    ["Assets/Player.cs", "csharp"],
+    ["cmd/main.go", "go"],
+    ["src/lib.rs", "rust"],
+    ["src/a.c", "c"],
+    ["include/a.h", "cpp"],
+    ["main.cpp", "cpp"],
+    ["blink/blink.ino", "cpp"],
+    ["lib/a.rb", "ruby"],
+    ["public/index.php", "php"],
+    ["index.html", "javascript"],
+    ["src/App.vue", "typescript"],
+    ["src/App.svelte", "typescript"],
   ])("%s is %s", (path, lang) => {
     expect(languageOf(path)).toBe(lang);
   });
 
-  it.each(["README.md", "index.html", "main.cpp", "Makefile", "a.d.ts.map"])(
+  it.each(["README.md", "style.css", "main.swift", "Makefile", "a.d.ts.map"])(
     "%s is not a supported language",
     (path) => {
       expect(languageOf(path)).toBeNull();

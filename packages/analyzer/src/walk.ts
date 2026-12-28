@@ -3,7 +3,9 @@
  * (docs/analyzer-rules.md sections 4 and 5).
  */
 import type { Node } from "web-tree-sitter";
-import type { Repo } from "./resolve.ts";
+import { generalConstruct, isGeneralCall } from "./general.ts";
+import { resolveGeneral } from "./names.ts";
+import type { Outcome, Repo } from "./resolve.ts";
 import { resolveCallee, resolveValue } from "./resolve.ts";
 import type { Sym } from "./symbols.ts";
 
@@ -58,16 +60,44 @@ const CALLS: Record<"py" | "js", ReadonlySet<string>> = {
 
 const JSX_TAGS = new Set(["jsx_opening_element", "jsx_self_closing_element"]);
 
+function record(sym: Sym, out: Outcome, via: Via, edges: EdgeSink): void {
+  if (out.kind === "resolved") edges.resolved(sym, out.sym, via);
+  else if (out.kind === "inferred") edges.inferred(sym, out.candidates, via);
+  else if (out.kind === "external") sym.external += 1;
+  else sym.unresolvable += 1;
+}
+
+/** The same pass for the languages read by the shared table. */
+function walkGeneral(repo: Repo, sym: Sym, edges: EdgeSink): void {
+  const { family, byNode } = sym.file;
+  if (family === "py" || family === "js") return;
+  const visit = (node: Node, level: number): void => {
+    if (node.id !== sym.node.id && byNode.has(node.id)) return;
+    let own = level;
+    const c = generalConstruct(node, family);
+    if (c) {
+      if (c.counts === "branch") sym.branches += 1;
+      else sym.loops += 1;
+      own = c.nests ? level + 1 : level;
+      sym.maxNesting = Math.max(sym.maxNesting, own);
+    }
+    if (isGeneralCall(node, family))
+      record(sym, resolveGeneral(repo.names, sym, node), "call", edges);
+    for (const child of node.namedChildren) visit(child, own);
+  };
+  visit(sym.node, 0);
+}
+
 export function walkSymbol(repo: Repo, sym: Sym, edges: EdgeSink): void {
   const family = sym.file.family;
+  if (family !== "py" && family !== "js") {
+    walkGeneral(repo, sym, edges);
+    return;
+  }
   const byNode = sym.file.byNode;
 
   const site = (callee: Node, via: Via) => {
-    const out = resolveCallee(repo, sym, callee);
-    if (out.kind === "resolved") edges.resolved(sym, out.sym, via);
-    else if (out.kind === "inferred") edges.inferred(sym, out.candidates, via);
-    else if (out.kind === "external") sym.external += 1;
-    else sym.unresolvable += 1;
+    record(sym, resolveCallee(repo, sym, callee), via, edges);
   };
 
   const callback = (value: Node | null) => {

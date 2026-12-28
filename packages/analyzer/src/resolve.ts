@@ -2,6 +2,7 @@
  * Resolving names, imports and callees (docs/analyzer-rules.md section 5).
  */
 import type { Node } from "web-tree-sitter";
+import type { Names } from "./names.ts";
 import type { Binding, SourceFile, Sym } from "./symbols.ts";
 import { keyText, unwrap } from "./syntax.ts";
 
@@ -14,6 +15,8 @@ export interface Repo {
   methodsByName: ReadonlyMap<string, Sym[]>;
   /** tsconfig / jsconfig `paths` aliases, nearest config folder first. */
   aliases: readonly Alias[];
+  /** Everything the languages of the shared table can call, by name. */
+  names: Names;
 }
 
 /** One tsconfig's `paths`: patterns like "@/*" and their targets, relative to `base`. */

@@ -1,28 +1,43 @@
 import { describe, expect, it } from "vitest";
-import { Score, ScoreContext, type Note, type Phrase, type Player } from "../src/score.ts";
+import { BEAT, Score, ScoreContext, type Note, type Phrase, type Player } from "../src/score.ts";
 
 const MAIN = "manyajainrkm/demo/app.py::main";
 const HELPER = "manyajainrkm/demo/app.py::helper";
 
-/** One bar: main plays two notes on a violin while the continuo holds E. */
+/** One bar: main plays two notes on a violin while the bass holds E. */
 function validScore() {
   const players: Player[] = [
-    { kind: "continuo", detuneCents: 0 },
-    { kind: "file", path: "app.py", detuneCents: 0 },
+    { kind: "continuo", instrument: "bass" },
+    { kind: "continuo", instrument: "harp" },
+    { kind: "section", path: "src", instrument: "violin" },
   ];
   const phrases: Phrase[] = [
-    { symbol: MAIN, role: "melody", reach: "entry", start: 0, length: 16, devices: [] },
+    {
+      symbol: MAIN,
+      role: "melody",
+      reach: "entry",
+      start: 0,
+      length: 16,
+      player: 2,
+      letters: "main",
+      devices: [],
+    },
   ];
   const notes: Note[] = [
-    { start: 0, length: 8, pitch: 64, velocity: 90, voice: "violin1", player: 1, phrase: 0 },
-    { start: 0, length: 16, pitch: 40, velocity: 60, voice: "bass", player: 0, phrase: null },
-    { start: 8, length: 8, pitch: 71, velocity: 84, voice: "violin1", player: 1, phrase: 0 },
+    { start: 0, length: 16, pitch: 40, velocity: 60, player: 0, phrase: null },
+    { start: 0, length: 8, pitch: 64, velocity: 90, player: 2, phrase: 0 },
+    { start: 8, length: 8, pitch: 71, velocity: 84, player: 2, phrase: 0 },
   ];
   return {
-    scoreVersion: 1,
+    scoreVersion: 3,
     repo: { owner: "manyajainrkm", name: "demo", commit: "a".repeat(40) },
+    piece: "march" as const,
+    key: { tonic: "D" as const, mode: "minor" as const },
     bpm: 120,
+    barTicks: 16,
+    facts: { functions: 2, decisions: 150, typicalLines: 9, starts: "script" as const },
     lengthTicks: 16,
+    middle: null,
     layers: { fullness: 2, ci: "no-ci" as const },
     players,
     phrases,
@@ -51,36 +66,63 @@ describe("Score", () => {
     expect(problems({ ...validScore(), lengthTicks: 20 })).toContain("not whole bars");
   });
 
-  it("detunes players only while CI is failing", () => {
+  it("puts the bass and the harp first, and gives each folder one section", () => {
     const s = validScore();
-    const detuned = s.players.map((p) => ({ ...p, detuneCents: p.kind === "file" ? 12 : 0 }));
-    expect(problems({ ...s, players: detuned })).toContain("detuned while CI is no-ci");
-    const failing = { ...s, players: detuned, layers: { fullness: 2, ci: "failing" } };
-    expect(problems(failing)).toEqual([]);
+    const [bass, harp, section] = s.players;
+    expect(problems({ ...s, players: [section, bass, harp] })).toContain(
+      "the continuo is not the first two",
+    );
+    expect(problems({ ...s, players: [bass, harp, section, section] })).toContain(
+      "a folder with two sections",
+    );
   });
 
-  it("puts the continuo first and the back desk last", () => {
+  it("allows a beat only last, only with recent commits, and only on what it can strike", () => {
     const s = validScore();
-    const [continuo, file] = s.players;
-    expect(problems({ ...s, players: [file, continuo] })).toContain(
-      "the first player is not the continuo",
+    const players = [...s.players, { kind: "beat" as const }];
+    const stroke = {
+      start: 0,
+      length: 2,
+      pitch: BEAT.shaker,
+      velocity: 40,
+      player: 3,
+      phrase: null,
+    };
+    const [bass, first, second] = s.notes;
+    const played = { ...s, players, notes: [bass, first, stroke, second] };
+    expect(problems(played)).toEqual([]);
+    expect(problems({ ...played, layers: { ...s.layers, fullness: 0 } })).toContain(
+      "a beat without commits",
     );
-    const desk = { kind: "back-desk", detuneCents: 0 };
-    expect(problems({ ...s, players: [continuo, desk, file] })).toContain(
-      "the back desk is not last",
+    const cowbell = { ...stroke, pitch: 56 };
+    expect(problems({ ...played, notes: [bass, first, cowbell, second] })).toContain(
+      "nothing to strike",
     );
+    const [b, h, section] = s.players;
+    expect(problems({ ...s, players: [b, h, { kind: "beat" }, section] })).toContain(
+      "the beat is not last",
+    );
+  });
+
+  it("lets only the theme play without a function, and only sections lead", () => {
+    const s = validScore();
+    const [main] = s.phrases;
+    expect(problems({ ...s, phrases: [{ ...main, symbol: null }] })).toContain(
+      "only the theme has no symbol",
+    );
+    expect(problems({ ...s, phrases: [{ ...main, player: 0 }] })).toContain("not led by a section");
   });
 
   it("rejects notes out of order or duplicated", () => {
     const s = validScore();
-    const [first, bass, second] = s.notes;
-    expect(problems({ ...s, notes: [second, first, bass] })).toContain("not sorted");
-    expect(problems({ ...s, notes: [first, first, bass, second] })).toContain("duplicate");
+    const [bass, first, second] = s.notes;
+    expect(problems({ ...s, notes: [second, bass, first] })).toContain("not sorted");
+    expect(problems({ ...s, notes: [bass, first, first, second] })).toContain("duplicate");
   });
 
   it("keeps notes inside the score and inside their phrase", () => {
     const s = validScore();
-    const [first, bass] = s.notes;
+    const [bass, first] = s.notes;
     const late = { ...first, start: 8, length: 16 };
     expect(problems({ ...s, notes: [bass, late] })).toContain("ends after the score");
     const shortPhrase = [{ ...s.phrases[0], length: 8 }];
@@ -91,22 +133,22 @@ describe("Score", () => {
 
   it("lets only the continuo play outside a phrase", () => {
     const s = validScore();
-    const [first, bass, second] = s.notes;
-    expect(problems({ ...s, notes: [{ ...first, phrase: null }, bass, second] })).toContain(
-      "only the continuo plays outside a phrase",
+    const [bass, first, second] = s.notes;
+    expect(problems({ ...s, notes: [bass, { ...first, phrase: null }, second] })).toContain(
+      "only sections play phrases",
     );
-    expect(problems({ ...s, notes: [first, { ...bass, phrase: 0 }, second] })).toContain(
-      "only the continuo plays outside a phrase",
+    expect(problems({ ...s, notes: [{ ...bass, phrase: 0 }, first, second] })).toContain(
+      "only sections play phrases",
     );
   });
 
   it("rejects unknown players and phrases", () => {
     const s = validScore();
-    const [first, bass, second] = s.notes;
-    expect(problems({ ...s, notes: [{ ...first, player: 7 }, bass, second] })).toContain(
+    const [bass, first, second] = s.notes;
+    expect(problems({ ...s, notes: [bass, { ...first, player: 7 }, second] })).toContain(
       "unknown player",
     );
-    expect(problems({ ...s, notes: [{ ...first, phrase: 3 }, bass, second] })).toContain(
+    expect(problems({ ...s, notes: [bass, { ...first, phrase: 3 }, second] })).toContain(
       "unknown phrase",
     );
   });
@@ -123,15 +165,9 @@ describe("Score", () => {
 });
 
 describe("ScoreContext", () => {
-  it("accepts the hall's daily facts and rejects a major key", () => {
-    const ctx = {
-      key: { tonic: "E", mode: "minor" },
-      bpm: 120,
-      commitsInWindow: 7,
-      ci: { state: "failing", consecutiveFailures: 3 },
-    };
+  it("holds only what changes without a commit: the piece and its key come from the code", () => {
+    const ctx = { commitsInWindow: 7, ci: { state: "failing", consecutiveFailures: 3 } };
     expect(ScoreContext.safeParse(ctx).success).toBe(true);
-    const major = { ...ctx, key: { tonic: "E", mode: "major" } };
-    expect(ScoreContext.safeParse(major).success).toBe(false);
+    expect(ScoreContext.safeParse({ ...ctx, bpm: 120 }).success).toBe(false);
   });
 });

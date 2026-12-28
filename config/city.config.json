@@ -7,12 +7,6 @@
     {
       "id": "ai-agents",
       "title": "AI and Agents",
-      "key": {
-        "tonic": "E",
-        "mode": "minor"
-      },
-      "bpm": 120,
-      "feel": "half-time",
       "topics": ["ai", "agents", "llm", "machine-learning", "deep-learning", "nlp"],
       "repos": [
         {
@@ -236,14 +230,14 @@
         },
         {
           "owner": "ManyaJainrkm",
-          "name": "Portfolio",
+          "name": "ManyaJainrkm.github.io",
           "ownership": "own",
           "included": true,
           "template": {
             "paths": ["js/particles.js", "js/main.js", "js/util.js"],
-            "symbols": []
+            "symbols": ["index.html::gtag"]
           },
-          "note": "Found by discovery (D36); named here only for its template code (D19). particles.js is Vincent Garreau's MIT library and main.js and util.js are the HTML5 UP Dimension template, all three unchanged since the first commit. js/animations.js is the owner's."
+          "note": "Called Portfolio until 2026-12-23. Found by discovery (D36); named here only for its template code (D19). particles.js is Vincent Garreau's MIT library and main.js and util.js are the HTML5 UP Dimension template, all three unchanged since the first commit. gtag in index.html is Google Analytics' own snippet. js/animations.js is the owner's."
         }
       ]
     }
@@ -253,6 +247,14 @@
     "minAgeDays": 3,
     "exclude": [],
     "defaultHall": "ai-agents"
+  },
+  "live": {
+    "ManyaJainrkm/venn-connections": "https://manyajainrkm-venn-connections.manyajainrkm.workers.dev/",
+    "ManyaJainrkm/farmos-autopilot": "https://manyajainrkm.github.io/farmos-autopilot/",
+    "ManyaJainrkm/ManyaJainrkm.github.io": "https://manyajainrkm.github.io/",
+    "ManyaJainrkm/Harmoneyes": "https://manyajainrkm.github.io/Harmoneyes/",
+    "ManyaJainrkm/setu": "https://manyajainrkm.github.io/setu/",
+    "ManyaJainrkm/Sage-Project": "https://sage-project.onrender.com/"
   },
   "classified": [
     {

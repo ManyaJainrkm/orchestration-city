@@ -4,6 +4,7 @@
 import type { Node } from "web-tree-sitter";
 import { ENTRY_RULES, type EntryPoint } from "@orchestration-city/schema";
 import { isTestPath } from "./filter.ts";
+import { generalRules } from "./general-entries.ts";
 import { lookupName, type Repo } from "./resolve.ts";
 import type { SourceFile, Sym } from "./symbols.ts";
 import { stringValue, unwrap } from "./syntax.ts";
@@ -24,6 +25,10 @@ export function findEntryPoints(repo: Repo, configs: ReadonlyMap<string, string>
   const durableObjects = durableObjectNames(configs);
 
   for (const file of repo.files.values()) {
+    if (file.family !== "py" && file.family !== "js") {
+      generalRules(file, add);
+      continue;
+    }
     const inTests = isTestPath(file.path);
     const target = packageEntries.get(file.path);
     if (target?.bin) add(file.module, "js-package-bin");

@@ -3,7 +3,16 @@
  */
 import type { Node } from "web-tree-sitter";
 import type { Language } from "@orchestration-city/schema";
-import { definesSymbol, isDefaultExport, keyText, up, within, type Family } from "./syntax.ts";
+import { generalName } from "./general.ts";
+import {
+  definesSymbol,
+  isDefaultExport,
+  isNamePath,
+  keyText,
+  up,
+  within,
+  type Family,
+} from "./syntax.ts";
 
 export type Binding =
   | { kind: "py"; level: number; parts: string[]; name: string | null }
@@ -164,7 +173,12 @@ function nameChildren(parent: Sym, family: Family, idPrefix: string): void {
   let anon = 0;
   const seen = new Map<string, number>();
   for (const child of parent.children) {
-    const base = baseName(child.node, family);
+    const named =
+      family === "py" || family === "js"
+        ? baseName(child.node, family)
+        : generalName(child.node, family);
+    // A name the stable IDs cannot hold (such as one with combining marks) counts as none.
+    const base = named !== null && isNamePath(named) ? named : null;
     let segment: string;
     if (base === null) {
       anon += 1;
@@ -175,6 +189,9 @@ function nameChildren(parent: Sym, family: Family, idPrefix: string): void {
       segment = n === 1 ? base : `${base}#${n}`;
     }
     child.base = base;
+    // "Server.Start": a method written outside its type, as Go and C++ do.
+    if (family !== "py" && family !== "js" && child.kind === "function" && base?.includes("."))
+      child.kind = "method";
     child.qualname = parent.kind === "module" ? segment : `${parent.qualname}/${segment}`;
     child.id = `${idPrefix}${child.file.path}::${child.qualname}`;
   }

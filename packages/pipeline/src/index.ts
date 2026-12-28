@@ -1,4 +1,7 @@
 export * from "./ci-state.ts";
+export * from "./ci-workflow.ts";
+export * from "./forgotten.ts";
+export * from "./incidents.ts";
 export * from "./audit.ts";
 export * from "./blame.ts";
 export * from "./grammars.ts";

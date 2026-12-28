@@ -4,6 +4,7 @@
  */
 
 import type { Language, SkipReason } from "@orchestration-city/schema";
+import { isNotebook } from "./notebook.ts";
 
 export type { Language, SkipReason };
 
@@ -22,9 +23,12 @@ export interface FilterOptions {
 }
 
 const DEFAULT_MAX_FILE_BYTES = 512 * 1024;
+/** A notebook holds its pictures and tables too, and only its code is read. */
+const MAX_NOTEBOOK_BYTES = 2 * 1024 * 1024;
 
 const EXTENSIONS: Record<string, Language> = {
   py: "python",
+  ipynb: "python", // its code cells (notebook.ts)
   js: "javascript",
   mjs: "javascript",
   cjs: "javascript",
@@ -33,6 +37,30 @@ const EXTENSIONS: Record<string, Language> = {
   mts: "typescript",
   cts: "typescript",
   tsx: "tsx",
+  java: "java",
+  kt: "kotlin",
+  kts: "kotlin",
+  cs: "csharp",
+  go: "go",
+  rs: "rust",
+  c: "c",
+  // The C++ grammar reads C headers too, and a header does not say which it is.
+  h: "cpp",
+  cc: "cpp",
+  cpp: "cpp",
+  cxx: "cpp",
+  hh: "cpp",
+  hpp: "cpp",
+  hxx: "cpp",
+  ino: "cpp",
+  rb: "ruby",
+  rake: "ruby",
+  php: "php",
+  // Pages and components: the scripts inside them (page.ts).
+  html: "javascript",
+  htm: "javascript",
+  vue: "typescript",
+  svelte: "typescript",
 };
 
 /** Folders holding someone else's code. Matched as whole path segments. */
@@ -46,6 +74,8 @@ const VENDORED_DIRS = new Set([
   "venv",
   "__pycache__",
   ".git",
+  "Pods",
+  ".ipynb_checkpoints",
 ]);
 
 /** Folders holding build output. Matched as whole path segments. */
@@ -58,10 +88,18 @@ const GENERATED_DIRS = new Set([
   ".wrangler",
   ".svelte-kit",
   "coverage",
+  "target",
+  "obj",
+  ".gradle",
 ]);
 
 /** File name patterns of generated code. */
-const GENERATED_FILES = [/\.gen\.[cm]?[jt]sx?$/, /_pb2(_grpc)?\.py$/];
+const GENERATED_FILES = [
+  /\.gen\.[cm]?[jt]sx?$/,
+  /_pb2(_grpc)?\.py$/,
+  /\.pb\.(go|cc|h)$/,
+  /\.(designer|g)\.cs$/i,
+];
 
 /** Type declaration files hold no function bodies, so there is nothing to play. */
 const DECLARATION_FILES = /\.d\.[cm]?ts$/;
@@ -103,7 +141,8 @@ export function classifyPath(
   const language = languageOf(path);
   if (language === null) return { analyze: false, reason: "unsupported-language" };
 
-  if (sizeBytes > (options.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES)) {
+  const usual = isNotebook(path) ? MAX_NOTEBOOK_BYTES : DEFAULT_MAX_FILE_BYTES;
+  if (sizeBytes > (options.maxFileBytes ?? usual)) {
     return { analyze: false, reason: "too-large" };
   }
   return { analyze: true, language };
@@ -125,15 +164,18 @@ export function classifyContent(text: string): "generated" | "minified" | null {
   return null;
 }
 
-const TEST_DIRS = new Set(["test", "tests", "__tests__", "e2e", "spec"]);
+const TEST_DIRS = new Set(["test", "tests", "__tests__", "e2e", "spec", "androidTest"]);
 const TEST_FILES = [
   /^test_.+\.py$/,
   /^.+_test\.py$/,
   /^conftest\.py$/,
   /\.(test|spec)\.[cm]?[jt]sx?$/,
+  /_test\.(go|rb|cc|cpp)$/,
+  /_spec\.rb$/,
+  /Tests?\.(java|kt|cs|php)$/,
 ];
 
-/** True for files that hold tests, by the naming conventions of pytest, unittest, Vitest and Jest. */
+/** True for files that hold tests, by the naming conventions of each language's test tools. */
 export function isTestPath(path: string): boolean {
   const segments = path.split("/");
   const name = segments[segments.length - 1] ?? "";

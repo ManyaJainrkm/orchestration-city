@@ -17,6 +17,7 @@ export function eachOwnNode(sym: Sym, visit: (node: Node) => void): void {
 }
 
 export function collectBindings(file: SourceFile): void {
+  if (file.family !== "py" && file.family !== "js") return; // names.ts needs none
   for (const sym of file.symbols) {
     eachOwnNode(sym, (node) => (file.family === "py" ? bindPy(sym, node) : bindJs(sym, node)));
   }

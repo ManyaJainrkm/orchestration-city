@@ -11,12 +11,37 @@ export interface WorkflowRun {
   /** Repo path of the workflow file, such as ".github/workflows/tests.yml". */
   workflowPath: string;
   branch: string;
+  /** What started it: "push", "schedule", "pull_request", ... */
+  event: string;
+  /** The commit it ran on. */
+  commit: string;
+  /** The account that started it, and the repo its commit is in: a fork, for some requests. */
+  by: string | null;
+  from: string | null;
   /** GitHub run status: "completed", or "queued", "in_progress", "waiting", ... */
   status: string;
   /** GitHub run conclusion once completed: "success", "failure", "cancelled", ... */
   conclusion: string | null;
   createdAt: string;
   url: string;
+}
+
+/** GitHub's list of workflow runs, as the rules below read it. */
+export function workflowRuns(data: unknown): WorkflowRun[] {
+  const { workflow_runs } = data as { workflow_runs: Record<string, unknown>[] };
+  return workflow_runs.map((r) => ({
+    id: Number(r.id),
+    workflowPath: String(r.path).replace(/@.*$/, ""),
+    branch: String(r.head_branch),
+    event: String(r.event),
+    commit: String(r.head_sha),
+    by: (r.actor as { login?: string } | null | undefined)?.login ?? null,
+    from: (r.head_repository as { full_name?: string } | null | undefined)?.full_name ?? null,
+    status: String(r.status),
+    conclusion: r.conclusion === null ? null : String(r.conclusion),
+    createdAt: String(r.created_at),
+    url: String(r.html_url),
+  }));
 }
 
 export interface CiInput {
@@ -49,6 +74,19 @@ const PASS = new Set(["success"]);
 const FAIL = new Set(["failure", "timed_out", "startup_failure"]);
 // Every other conclusion (cancelled, skipped, neutral, action_required, stale) carries no verdict.
 
+/**
+ * Whether a run says something about the default branch. A pull request's run does not, even
+ * when its branch is called main: that is a fork's main, and its failure is not this repo's.
+ */
+export const onDefaultBranch = (run: WorkflowRun, defaultBranch: string) =>
+  run.branch === defaultBranch && !run.event.startsWith("pull_request");
+
+/** What a completed run says: it passed, it failed, or (cancelled, skipped) nothing. */
+export function verdict(run: WorkflowRun): Verdict | null {
+  if (run.status !== "completed" || run.conclusion === null) return null;
+  return PASS.has(run.conclusion) ? "passing" : FAIL.has(run.conclusion) ? "failing" : null;
+}
+
 const SEVERITY: Record<CiState, number> = {
   failing: 4,
   "in-progress": 3,
@@ -66,7 +104,7 @@ export function computeCiState(input: CiInput): CiResult {
 
   const perWorkflow = input.configured.map((path) =>
     workflowState(
-      input.runs.filter((r) => r.workflowPath === path && r.branch === input.defaultBranch),
+      input.runs.filter((r) => r.workflowPath === path && onDefaultBranch(r, input.defaultBranch)),
       input,
     ),
   );
@@ -79,18 +117,13 @@ function workflowState(runs: readonly WorkflowRun[], input: CiInput): CiResult {
   const newestFirst = [...runs].sort(
     (a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id,
   );
-  const withVerdict = newestFirst.filter(
-    (r) =>
-      r.status === "completed" &&
-      r.conclusion !== null &&
-      (PASS.has(r.conclusion) || FAIL.has(r.conclusion)),
-  );
+  const withVerdict = newestFirst.filter((r) => verdict(r) !== null);
   const newest = newestFirst[0];
   const latest = withVerdict[0];
 
   const verdictFields: Partial<CiResult> = {};
   if (latest) {
-    verdictFields.lastVerdict = PASS.has(latest.conclusion ?? "") ? "passing" : "failing";
+    verdictFields.lastVerdict = verdict(latest) ?? "failing";
     verdictFields.lastCompletedAt = latest.createdAt;
     verdictFields.lastRunUrl = latest.url;
     verdictFields.lastRunId = latest.id;
@@ -112,7 +145,7 @@ function workflowState(runs: readonly WorkflowRun[], input: CiInput): CiResult {
   let streak = 0;
   let since = latest.createdAt;
   for (const r of withVerdict) {
-    if (PASS.has(r.conclusion ?? "")) break;
+    if (verdict(r) === "passing") break;
     streak += 1;
     since = r.createdAt;
   }

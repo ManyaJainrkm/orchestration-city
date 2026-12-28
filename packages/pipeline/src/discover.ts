@@ -3,8 +3,9 @@
  * the only part that reads the network. Its result is the config with every repo named and
  * every repo's CI workflows filled in, which the later pipeline steps read unchanged.
  */
-import type { CityConfig, HallConfig, RepoConfig } from "@orchestration-city/schema";
-import { parse as parseYaml } from "yaml";
+import type { CityConfig, ForgottenRepo, HallConfig, RepoConfig } from "@orchestration-city/schema";
+import { isCiWorkflow } from "./ci-workflow.ts";
+import { forgottenIn } from "./forgotten.ts";
 import type { GitHub } from "./github.ts";
 
 /** A public repo of the owner, as GitHub's repo list describes it. */
@@ -116,37 +117,6 @@ export function ownershipFrom(
   return others.length > 0 ? "team" : "own";
 }
 
-const NOT_CI = /deploy|release|publish|pages/i;
-
-/**
- * Whether a workflow file counts as CI (D14, D36): it runs on push or pull_request, and
- * neither its file name nor its name mentions deploy, release, publish or pages. A file
- * that does not parse does not count.
- */
-export function isCiWorkflow(path: string, text: string): boolean {
-  let doc: unknown;
-  try {
-    doc = parseYaml(text);
-  } catch {
-    return false;
-  }
-  if (typeof doc !== "object" || doc === null) return false;
-  const { on, name } = doc as { on?: unknown; name?: unknown };
-  const triggers =
-    typeof on === "string"
-      ? [on]
-      : Array.isArray(on)
-        ? on.map(String)
-        : typeof on === "object" && on !== null
-          ? Object.keys(on)
-          : [];
-  const runsOnChanges = triggers.includes("push") || triggers.includes("pull_request");
-  const fileName = path.split("/").at(-1) ?? path;
-  return (
-    runsOnChanges && !NOT_CI.test(fileName) && !NOT_CI.test(typeof name === "string" ? name : "")
-  );
-}
-
 /** Discovered repos, appended to their halls after the repos named in config. */
 export function withDiscovered(
   cfg: CityConfig,
@@ -158,7 +128,70 @@ export function withDiscovered(
   }));
 }
 
+/** The config with some of the owner's repos under new names, wherever it names them. */
+export function withRenames(cfg: CityConfig, renames: ReadonlyMap<string, string>): CityConfig {
+  const owner = cfg.ownerLogin;
+  const now = (o: string, name: string) => renames.get(key(o, name)) ?? name;
+  const mine = (names: readonly string[]) => names.map((n) => now(owner, n));
+  return {
+    ...cfg,
+    halls: cfg.halls.map((h) => ({
+      ...h,
+      repos: h.repos.map((r) => ({ ...r, name: now(r.owner, r.name) })),
+    })),
+    ...(cfg.discover && {
+      discover: {
+        ...cfg.discover,
+        exclude: mine(cfg.discover.exclude),
+        ...(cfg.discover.conservatoire && {
+          conservatoire: mine(cfg.discover.conservatoire),
+        }),
+      },
+    }),
+    ...(cfg.live && {
+      live: Object.fromEntries(
+        Object.entries(cfg.live).map(([at, url]) => {
+          const [o = "", name = ""] = at.split("/");
+          return [`${o}/${now(o, name)}`, url];
+        }),
+      ),
+    }),
+  };
+}
+
 // ------------------------------------------------------------------ network
+
+/**
+ * The owner's repos that config still calls by an old name. GitHub forwards an old name to
+ * the repo, which would otherwise be in the city twice: once as config knows it, once as new.
+ */
+async function findRenames(
+  gh: GitHub,
+  cfg: CityConfig,
+  listed: readonly string[],
+): Promise<Map<string, string>> {
+  const owner = cfg.ownerLogin;
+  const known = new Set(listed.map((n) => key(owner, n)));
+  const names = [
+    ...cfg.halls.flatMap((h) => h.repos.map((r) => `${r.owner}/${r.name}`)),
+    ...Object.keys(cfg.live ?? {}),
+  ];
+  const out = new Map<string, string>();
+  for (const at of new Set(names)) {
+    const mine = at.toLowerCase().startsWith(`${owner.toLowerCase()}/`);
+    if (!mine || known.has(at.toLowerCase())) continue;
+    try {
+      const { name } = (await gh.get(`https://api.github.com/repos/${at}`)).data as {
+        name: string;
+      };
+      if (known.has(key(owner, name))) out.set(at.toLowerCase(), name);
+    } catch (err) {
+      // Deleted or made private: the step that needs it will say so.
+      if (!String(err).includes("-> 404")) throw err;
+    }
+  }
+  return out;
+}
 
 async function listAll<T>(gh: GitHub, url: string): Promise<T[]> {
   const out: T[] = [];
@@ -168,6 +201,33 @@ async function listAll<T>(gh: GitHub, url: string): Promise<T[]> {
     next = page.next;
   }
   return out;
+}
+
+/** The owner's public repos that nobody has touched for long: one request for every hundred. */
+export async function fetchForgotten(
+  gh: GitHub,
+  owner: string,
+  playing: readonly string[],
+  now: Date,
+): Promise<ForgottenRepo[]> {
+  const text = (v: unknown) => (typeof v === "string" && v !== "" ? v : null);
+  const listed = await listAll<Record<string, unknown>>(
+    gh,
+    `https://api.github.com/users/${owner}/repos?type=owner&sort=created&direction=asc&per_page=100`,
+  );
+  const repos = listed.map((r) => ({
+    owner,
+    name: String(r.name),
+    private: r.private !== false,
+    fork: r.fork === true,
+    archived: r.archived === true,
+    size: Number(r.size),
+    description: text(r.description),
+    language: text(r.language),
+    createdAt: String(r.created_at),
+    pushedAt: String(r.pushed_at ?? r.created_at),
+  }));
+  return forgottenIn(repos, playing, now);
 }
 
 /** The repo's workflow files that count as CI, by isCiWorkflow. None when it has no folder. */
@@ -206,19 +266,28 @@ export interface Resolved {
  * The config with discovered repos added and every repo's CI workflows filled in. Repos
  * named in config keep everything they say; only a missing ciWorkflows is detected.
  */
-export async function resolveConfig(gh: GitHub, cfg: CityConfig, now: Date): Promise<Resolved> {
+export async function resolveConfig(gh: GitHub, written: CityConfig, now: Date): Promise<Resolved> {
   const report: string[] = [];
-  const owner = cfg.ownerLogin;
-  const named = new Set(cfg.halls.flatMap((h) => h.repos.map((r) => key(r.owner, r.name))));
+  const owner = written.ownerLogin;
   const found: { repo: RepoConfig; hall: string }[] = [];
   const rooms: Room[] = [];
+  let cfg = written;
 
-  if (cfg.discover) {
-    const rules = cfg.discover;
+  if (written.discover) {
     const listed = await listAll<Record<string, unknown>>(
       gh,
       `https://api.github.com/users/${owner}/repos?type=owner&sort=created&direction=asc&per_page=100`,
     );
+    const renames = await findRenames(
+      gh,
+      written,
+      listed.map((r) => String(r.name)),
+    );
+    for (const [was, name] of renames)
+      report.push(`renamed ${was}: now ${name}; update config/city.config.json`);
+    cfg = withRenames(written, renames);
+    const rules = cfg.discover ?? written.discover;
+    const named = new Set(cfg.halls.flatMap((h) => h.repos.map((r) => key(r.owner, r.name))));
     for (const r of listed) {
       const repo: FoundRepo = {
         name: String(r.name),

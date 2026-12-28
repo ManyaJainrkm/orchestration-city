@@ -13,6 +13,9 @@ import {
 import { findEntryPoints, isEntryConfig } from "./entries.ts";
 import { classifyContent, classifyPath, type FilterOptions } from "./filter.ts";
 import { fingerprintOf } from "./fingerprint.ts";
+import { namesOf } from "./names.ts";
+import { isNotebook, notebookCode } from "./notebook.ts";
+import { isPage, pageCode } from "./page.ts";
 import type { Parsers } from "./parsers.ts";
 import { isTsConfig, readAliases, type Repo } from "./resolve.ts";
 import { collectBindings } from "./scopes.ts";
@@ -25,6 +28,8 @@ export interface RepoFile {
   size: number;
   /** Present for every file `needsContent` asks for. */
   bytes?: Uint8Array;
+  /** The caller chose not to read this file, or could not (D48). */
+  notRead?: boolean;
 }
 
 export interface AnalyzeInput {
@@ -89,6 +94,10 @@ export function analyzeRepo(input: AnalyzeInput): CodebaseIR {
         entries.push({ path: f.path, status: "skipped", reason: verdict.reason });
         continue;
       }
+      if (f.notRead) {
+        entries.push({ path: f.path, status: "skipped", reason: "not-read" });
+        continue;
+      }
       const { language } = verdict;
       if (!f.bytes) throw new Error(`no content supplied for ${f.path}`);
       let text: string;
@@ -97,6 +106,25 @@ export function analyzeRepo(input: AnalyzeInput): CodebaseIR {
       } catch {
         entries.push({ path: f.path, status: "failed", language, reason: "not-utf8" });
         continue;
+      }
+      const notebook = isNotebook(f.path);
+      if (notebook) {
+        const code = notebookCode(text);
+        if (code === null) {
+          entries.push({ path: f.path, status: "failed", language, reason: "syntax-error" });
+          continue;
+        }
+        text = code;
+      }
+      const page = isPage(f.path);
+      if (page) {
+        const code = pageCode(text);
+        if (code === null) {
+          // Only markup: there is no function in it to find.
+          entries.push({ path: f.path, status: "skipped", reason: "unsupported-language" });
+          continue;
+        }
+        text = code;
       }
       const contentReason = classifyContent(text);
       if (contentReason) {
@@ -109,23 +137,34 @@ export function analyzeRepo(input: AnalyzeInput): CodebaseIR {
         continue;
       }
       trees.push(tree);
-      if (tree.rootNode.hasError) {
+      // C and C++ macros are not code until a preprocessor runs, a notebook's cells need not all
+      // be finished, and a page may hold a template's own marks, so what the grammar cannot
+      // place there is passed over (D49, D56).
+      const loose = notebook || page || familyOf(language) === "c";
+      if (tree.rootNode.hasError && !loose) {
         entries.push({ path: f.path, status: "failed", language, reason: "syntax-error" });
         continue;
       }
       const lines = splitLines(text);
+      let file: SourceFile;
+      try {
+        file = collectSymbols(
+          f.path,
+          language,
+          familyOf(language),
+          tree.rootNode,
+          lines.length,
+          idPrefix,
+        );
+        collectBindings(file);
+      } catch (err) {
+        if (!(err instanceof RangeError)) throw err;
+        entries.push({ path: f.path, status: "failed", language, reason: "too-deep" });
+        continue;
+      }
       const nonBlank = lines.filter((l) => /\S/.test(l)).length;
       entries.push({ path: f.path, status: "analyzed", language, lines: nonBlank });
       texts.set(f.path, lines);
-      const file = collectSymbols(
-        f.path,
-        language,
-        familyOf(language),
-        tree.rootNode,
-        lines.length,
-        idPrefix,
-      );
-      collectBindings(file);
       sources.set(f.path, file);
     }
 
@@ -148,6 +187,7 @@ export function analyzeRepo(input: AnalyzeInput): CodebaseIR {
       files: sources,
       methodsByName,
       aliases: readAliases(configs),
+      names: namesOf(sources.values()),
     };
     const calls = new Map<string, CallEdge>();
     const addEdge = (edge: CallEdge) => {

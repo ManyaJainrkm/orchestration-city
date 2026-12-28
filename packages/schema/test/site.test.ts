@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CityConfig } from "../src/config.ts";
 import { City, Manifest, type RepoCard } from "../src/site.ts";
 
 const MAIN = "manyajainrkm/demo/app.py::main";
@@ -12,17 +13,23 @@ function validRepo(): RepoCard {
     commit: "a".repeat(40),
     stale: false,
     summary: "A small demo.",
+    owned: null,
     capabilities: [{ title: "Command line tool", symbols: [MAIN] }],
+    live: null,
     ci: { state: "no-ci" },
-    activity: { commitsInWindow: 3, windowDays: 30 },
+    activity: { commitsInWindow: 3, windowDays: 30, orMore: false },
     code: {
       analyzedFiles: 1,
       failedFiles: 0,
       skippedFiles: 2,
+      unreadFiles: 0,
       lines: 40,
       ownerLines: 38,
       templateLines: 0,
     },
+    files: [{ path: "app.py", functions: 3, starts: null }],
+    links: [],
+    languages: [{ language: "python", lines: 40 }],
     evidence: [
       {
         symbol: HELPER,
@@ -87,6 +94,18 @@ describe("Conservatoire and bandstand notes", () => {
     );
   });
 
+  it("accepts a fork whose only commits of the owner's are on another branch", () => {
+    const fork = {
+      ...note({ ownerCommits: [] }),
+      upstream: { owner: "niua-org", name: "UPYOG-NIUA" },
+      branchCommits: [{ commit: "c".repeat(40), at: "2026-12-22T19:05:29Z" }],
+    };
+    expect(problems({ ...city(validRepo()), bandstand: [fork] })).toEqual([]);
+    expect(problems({ ...city(validRepo()), bandstand: [{ ...fork, branchCommits: [] }] })).toEqual(
+      ["a fork needs the owner's commits"],
+    );
+  });
+
   it("rejects a note without any commit of the owner's, or a fork without its upstream", () => {
     expect(
       problems({ ...city(validRepo()), conservatoire: [note({ ownerCommits: [] })] }),
@@ -103,6 +122,46 @@ describe("Conservatoire and bandstand notes", () => {
 });
 
 describe("City", () => {
+  it("takes a live address only over https, and reads older data without one", () => {
+    const live = "https://example.com/demo/";
+    expect(problems(city({ ...validRepo(), live }))).toEqual([]);
+    for (const bad of ["http://example.com/", "javascript:alert(1)", "example.com"])
+      expect(problems(city({ ...validRepo(), live: bad }))).not.toEqual([]);
+    const older: Partial<RepoCard> = validRepo();
+    delete older.live;
+    expect(City.parse(city(older)).halls[0]?.repos[0]?.live).toBeNull();
+  });
+
+  it("links two different files of the list, in order", () => {
+    const files = ["app.py", "b.py", "c.py"].map((path) => ({ path, functions: 3, starts: null }));
+    const say = (links: RepoCard["links"]) => problems(city({ ...validRepo(), files, links }));
+    const [a, b] = [
+      { from: 0, to: 2, calls: 4 },
+      { from: 2, to: 1, calls: 1 },
+    ];
+    expect(say([a, b])).toEqual([]);
+    expect(say([b, a])).toContain("links are not sorted");
+    expect(say([a, a])).toContain("links are not sorted");
+    expect(say([{ from: 0, to: 3, calls: 1 }])).toContain("a link joins two files of the list");
+    expect(say([{ from: 1, to: 1, calls: 1 }])).toContain("a link joins two files of the list");
+  });
+
+  it("counts at least as many functions in a file as the owner wrote there", () => {
+    const say = (files: RepoCard["files"]) => problems(city({ ...validRepo(), files }));
+    expect(say([{ path: "app.py", functions: 2, starts: null }])).toEqual([]);
+    expect(say([{ path: "app.py", functions: 1, starts: null }])).toContain(
+      "more evidence than functions in app.py",
+    );
+    expect(say([{ path: "b.py", functions: 9, starts: null }])).toContain(
+      "more evidence than functions in app.py",
+    );
+    const twice = { path: "app.py", functions: 2, starts: null };
+    expect(say([twice, twice])).toContain("files are not sorted by path");
+    const older: Partial<RepoCard> = validRepo();
+    delete older.files;
+    expect(City.parse(city(older)).halls[0]?.repos[0]?.files).toEqual([]);
+  });
+
   it("accepts consistent site data", () => {
     expect(problems(city(validRepo()))).toEqual([]);
   });
@@ -178,5 +237,26 @@ describe("Manifest", () => {
     };
     expect(Manifest.safeParse(m).success).toBe(true);
     expect(Manifest.safeParse({ ...m, generationId: "latest" }).success).toBe(false);
+  });
+});
+
+describe("what the owner owned in a team repo", () => {
+  const accepts = (owned: Record<string, string>) =>
+    CityConfig.safeParse({
+      schemaVersion: 1,
+      ownerLogin: "ManyaJainrkm",
+      ciStaleAfterDays: 30,
+      activityWindowDays: 30,
+      halls: [{ id: "ai", title: "AI", repos: [] }],
+      classified: [],
+      owned,
+    }).success;
+
+  it("is one line for each repo, named in full", () => {
+    expect(accepts({ "team/project": "One line in the owner's words." })).toBe(true);
+    expect(accepts({ project: "Whose project?" })).toBe(false);
+    expect(accepts({ "team/project": "Two\nlines" })).toBe(false);
+    expect(accepts({ "team/project": "x".repeat(161) })).toBe(false);
+    expect(accepts({ "team/project": "" })).toBe(false);
   });
 });

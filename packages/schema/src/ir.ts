@@ -11,7 +11,23 @@ import { z } from "zod";
 
 // ---------------------------------------------------------------- shared pieces
 
-export const Language = z.enum(["python", "javascript", "jsx", "typescript", "tsx"]);
+export const Language = z.enum([
+  "python",
+  "javascript",
+  "jsx",
+  "typescript",
+  "tsx",
+  // Read by one shared table of rules (D49).
+  "java",
+  "kotlin",
+  "csharp",
+  "go",
+  "rust",
+  "c",
+  "cpp",
+  "ruby",
+  "php",
+]);
 export type Language = z.infer<typeof Language>;
 
 const Count = z.int().nonnegative();
@@ -35,7 +51,7 @@ const QUALNAME = String.raw`(?:<module>|${SEGMENT}(?:/${SEGMENT})*)`;
  */
 export const SymbolId = z
   .string()
-  .regex(new RegExp(String.raw`^[a-z0-9-]+/[a-z0-9_.-]+/(?!.*::.*::)[^\n]+::${QUALNAME}$`, "u"));
+  .regex(new RegExp(String.raw`^[a-z0-9_-]+/[a-z0-9_.-]+/(?!.*::.*::)[^\n]+::${QUALNAME}$`, "u"));
 export type SymbolId = z.infer<typeof SymbolId>;
 
 /** 1-based, inclusive. Used for permalinks only; never part of an ID. */
@@ -53,6 +69,7 @@ export const SkipReason = z.enum([
   "too-large",
   "declarations",
   "unsupported-language",
+  "not-read", // left out of a visitor's download, or the download failed (D48)
 ]);
 export type SkipReason = z.infer<typeof SkipReason>;
 
@@ -61,6 +78,7 @@ export const FailReason = z.enum([
   "syntax-error", // the parse tree holds an ERROR or MISSING node
   "timeout", // parsing took longer than the per-file limit
   "not-utf8", // the bytes are not UTF-8 text
+  "too-deep", // nested so deeply that reading it runs out of stack, as machine-made data can be
 ]);
 export type FailReason = z.infer<typeof FailReason>;
 
@@ -185,6 +203,16 @@ export const ENTRY_RULES = {
   "js-worker-fetch": "worker-handler", // export default { fetch }
   "js-durable-object": "durable-object", // exported class bound in the wrangler config
   "js-test-block": "test", // callback of it(...) / test(...)
+  // For the languages read by the shared table (D49).
+  "main-function": "script", // main in Java, Kotlin, C#, Go, Rust, C and C++; Arduino's setup, loop
+  "index-script": "script", // PHP's index.php, and Ruby files in bin/ or exe/
+  "game-message": "script", // Start, Update and the like of a Unity MonoBehaviour
+  "route-annotation": "route", // @GetMapping, [HttpGet], #[get("/")]
+  "route-handler": "route", // HandleFunc("/path", f) in Go, get "/path" do ... in Ruby
+  "controller-action": "route", // methods of Rails and Laravel controllers
+  "app-screen": "ui-component", // onCreate and the like of an Android screen, @Composable
+  "test-annotation": "test", // @Test, [Fact], #[test]
+  "test-function": "test", // TestX in Go; test* in PHP and Ruby test files, it "..." do
 } as const;
 
 export const EntryRule = z.enum(Object.keys(ENTRY_RULES) as [keyof typeof ENTRY_RULES]);
@@ -212,7 +240,7 @@ export const CodebaseIR = z
   .strictObject({
     irVersion: z.literal(1),
     repo: z.strictObject({
-      owner: z.string().regex(/^[a-z0-9-]+$/),
+      owner: z.string().regex(/^[a-z0-9_-]+$/),
       name: z.string().regex(/^[a-z0-9_.-]+$/),
       /** The exact commit that was analyzed and blamed. */
       commit: z.string().regex(/^[0-9a-f]{40}$/),

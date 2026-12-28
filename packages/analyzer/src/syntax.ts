@@ -4,15 +4,35 @@
  */
 import type { Node } from "web-tree-sitter";
 import type { Language } from "@orchestration-city/schema";
+import { definesGeneral } from "./general.ts";
 
-/** Python, or the JavaScript family (JS, JSX, TS, TSX share these node types). */
-export type Family = "py" | "js";
+/**
+ * Python, the JavaScript family (JS, JSX, TS and TSX share their node types), or one of the
+ * languages read by the shared table (general.ts). C and C++ are one family.
+ */
+export type Family =
+  "py" | "js" | "java" | "kotlin" | "csharp" | "go" | "rust" | "c" | "ruby" | "php";
 
-export function familyOf(language: Language): Family {
-  return language === "python" ? "py" : "js";
-}
+const FAMILIES: Record<Language, Family> = {
+  python: "py",
+  javascript: "js",
+  jsx: "js",
+  typescript: "js",
+  tsx: "js",
+  java: "java",
+  kotlin: "kotlin",
+  csharp: "csharp",
+  go: "go",
+  rust: "rust",
+  c: "c",
+  cpp: "c",
+  ruby: "ruby",
+  php: "php",
+};
 
-const FUNCTIONS: Record<Family, ReadonlySet<string>> = {
+export const familyOf = (language: Language): Family => FAMILIES[language];
+
+const FUNCTIONS: Record<"py" | "js", ReadonlySet<string>> = {
   py: new Set(["function_definition", "lambda"]),
   js: new Set([
     "function_declaration",
@@ -25,13 +45,14 @@ const FUNCTIONS: Record<Family, ReadonlySet<string>> = {
   ]),
 };
 
-const CLASSES: Record<Family, ReadonlySet<string>> = {
+const CLASSES: Record<"py" | "js", ReadonlySet<string>> = {
   py: new Set(["class_definition"]),
   js: new Set(["class_declaration", "abstract_class_declaration", "class"]),
 };
 
 /** "function" or "class" if this node defines a symbol, else null. */
 export function definesSymbol(node: Node, family: Family): "function" | "class" | null {
+  if (family !== "py" && family !== "js") return definesGeneral(node, family);
   if (FUNCTIONS[family].has(node.type)) return "function";
   if (CLASSES[family].has(node.type)) return "class";
   return null;
@@ -74,6 +95,11 @@ const IDENTIFIER = /^[\p{L}_$][\p{L}\p{N}_$]*$/u;
 
 export function isIdentifier(text: string): boolean {
   return IDENTIFIER.test(text);
+}
+
+/** Names joined by dots, such as "tools.getWeather.execute"; a private one starts with "#". */
+export function isNamePath(text: string): boolean {
+  return text.split(".").every((part) => isIdentifier(part.replace(/^#/, "")));
 }
 
 /** The text of a key or name node if it is a plain identifier, else null. */

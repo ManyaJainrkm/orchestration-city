@@ -1,16 +1,16 @@
 import { z } from "zod";
-import { SymbolId } from "./ir.ts";
+import { EntryKind, SymbolId } from "./ir.ts";
 
 /**
  * The score: what the hall plays for one repo. Rules: docs/score-rules.md.
  *
  * Integers only: time in ticks, pitch as MIDI note numbers, loudness as MIDI velocity.
  * With no fractions, canonical JSON is byte-identical for the same input.
- * No source text: every string is a stable ID, a repo path or an enum value.
+ * No source text: every string is a stable ID, a repo path, letters of a name or an enum value.
  */
 
-/** One tick is a sixteenth note. A bar of 4/4 is 16 ticks. */
-export const TICKS_PER_BAR = 16;
+/** One tick is a sixteenth note. */
+export const TICKS_PER_BEAT = 4;
 
 const Count = z.int().nonnegative();
 const Tick = z.int().nonnegative();
@@ -27,32 +27,72 @@ export type CiState = z.infer<typeof CiState>;
  * so they stay out of the IR, which describes one commit.
  */
 export const ScoreContext = z.strictObject({
-  /** The hall's key. Pitches are written for E minor and moved to this tonic. */
-  key: z.strictObject({
-    tonic: z.enum(["C", "D", "E", "F", "G", "A", "B"]),
-    mode: z.literal("minor"),
-  }),
-  bpm: z.int().min(40).max(200),
   /** Commits on the default branch in the activity window, by anyone. Sets fullness. */
   commitsInWindow: Count,
-  /** consecutiveFailures is 0 unless the state is failing. Sets tuning. */
+  /** consecutiveFailures is 0 unless the state is failing. Shown, never played (D58). */
   ci: z.strictObject({ state: CiState, consecutiveFailures: Count }),
 });
 export type ScoreContext = z.infer<typeof ScoreContext>;
 
+// ---------------------------------------------------------------- the piece
+
+/** The kind of piece, from what starts the code (rules section 2). */
+export const Piece = z.enum(["march", "waltz", "barcarolle", "invention", "etude", "nocturne"]);
+export type Piece = z.infer<typeof Piece>;
+
+/** The modes, from the brightest to the darkest: each lowers one more note than the last. */
+export const Mode = z.enum(["lydian", "major", "mixolydian", "dorian", "minor", "phrygian"]);
+export type Mode = z.infer<typeof Mode>;
+
+export const Tonic = z.enum(["A", "B", "C", "D", "E", "F", "G"]);
+export type Tonic = z.infer<typeof Tonic>;
+
+/** What was measured in the code to choose the piece, its mode and its speed. */
+export const Facts = z.strictObject({
+  /** Functions and methods measured: all but tests and starter templates, when there are any. */
+  functions: Count,
+  /** Decisions (branches) in every hundred functions. */
+  decisions: Count,
+  /** Half the functions are this long or shorter. */
+  typicalLines: Count,
+  /** The kind of starting point most of the code has; null when none was found. */
+  starts: EntryKind.nullable(),
+});
+export type Facts = z.infer<typeof Facts>;
+
 // ---------------------------------------------------------------- players
 
-/** Cents a player is out of tune. Non-zero only while CI is failing (checked below). */
-const Detune = z.int().min(-50).max(50);
+/** Strings and harps only. "pizzicato" is violins plucked with the finger. */
+export const Instrument = z.enum(["violin", "pizzicato", "viola", "cello", "bass", "harp"]);
+export type Instrument = z.infer<typeof Instrument>;
 
-/** A seat on stage. Notes point at players by index. */
+/**
+ * What the light beat strikes, by the numbers General MIDI gives percussion. A note of the
+ * beat has one of these as its pitch.
+ */
+export const BEAT = {
+  drum: 36,
+  mutedConga: 62,
+  highConga: 63,
+  lowConga: 64,
+  claves: 75,
+  triangle: 81,
+  shaker: 82,
+} as const;
+
+/** Who is on stage. Notes point at players by index. */
 export const Player = z.discriminatedUnion("kind", [
-  /** Plays the hall's fixed chord progression on the bass. It does not come from code. */
-  z.strictObject({ kind: z.literal("continuo"), detuneCents: Detune }),
-  /** One file of the repo. Its symbols' phrases are what it plays. */
-  z.strictObject({ kind: z.literal("file"), path: z.string().min(1), detuneCents: Detune }),
-  /** Every file past the seat cap, seen as one desk at the back. */
-  z.strictObject({ kind: z.literal("back-desk"), detuneCents: Detune }),
+  /** The bass and the harp: they play the piece's chords, which do not come from code. */
+  z.strictObject({ kind: z.literal("continuo"), instrument: Instrument }),
+  /** A folder of the repo (rules section 6). Its functions' phrases are what it plays. */
+  z.strictObject({
+    kind: z.literal("section"),
+    /** null for the section that holds every folder without one of its own. */
+    path: z.string().nullable(),
+    instrument: Instrument,
+  }),
+  /** The light beat, only for a repo with recent commits (rules section 7). Not from code. */
+  z.strictObject({ kind: z.literal("beat") }),
 ]);
 export type Player = z.infer<typeof Player>;
 
@@ -63,41 +103,43 @@ export const Reach = z.enum(["entry", "resolved", "inferred", "unreferenced"]);
 
 /** What a phrase is for. */
 export const PhraseRole = z.enum([
-  "melody", // the owner's code, in reading order
-  "echo", // a short melody phrase answered by a second violin, to finish a period
-  "accompaniment", // teammates' code, template code, and unreferenced code, played softer
+  "theme", // the repo's name, spelled in notes, at the start and the end
+  "melody", // the repo's code, whoever wrote it, in reading order
+  "echo", // a short melody phrase answered by the next section, to finish a period
+  "accompaniment", // template code and code nothing calls, played softer
 ]);
 
 /** Which structure facts changed how the phrase sounds. Sorted, no duplicates. */
 export const Device = z.enum([
-  "canon", // calls itself: a second voice enters half a bar later
-  "trade", // in a cycle of calls with other functions: two voices trade bars
-  "unison", // same syntax shape as other functions: their files double the line
-  "ostinato", // has loops: the viola repeats a figure under the phrase
+  "canon", // calls itself: another section enters half a bar later with the same tune
+  "trade", // in a cycle of calls with other functions: two sections trade bars
+  "unison", // same syntax shape as other functions: their sections double the line
+  "ostinato", // has loops: a figure goes round and round under the phrase
 ]);
 
 export const Phrase = z.strictObject({
-  symbol: SymbolId,
+  /** null for the theme, which is the repo's name and not a function. */
+  symbol: SymbolId.nullable(),
   role: PhraseRole,
-  reach: Reach,
+  reach: Reach.nullable(),
   start: Tick,
   length: Length,
+  /** The section that leads it. */
+  player: Count,
+  /** The letters whose notes it plays, in order. */
+  letters: z.string().regex(/^[a-z]*$/),
   devices: z.array(Device),
 });
 export type Phrase = z.infer<typeof Phrase>;
-
-/** Instrument lines of a chamber string section, top to bottom. */
-export const Voice = z.enum(["violin1", "violin2", "viola", "cello", "bass"]);
 
 export const Note = z.strictObject({
   start: Tick,
   length: Length,
   pitch: z.int().min(0).max(127),
   velocity: z.int().min(1).max(127),
-  voice: Voice,
   /** Index into players. */
   player: Count,
-  /** Index into phrases; null for the continuo. */
+  /** Index into phrases; null for the continuo and the beat. */
   phrase: Count.nullable(),
 });
 export type Note = z.infer<typeof Note>;
@@ -106,17 +148,28 @@ export type Note = z.infer<typeof Note>;
 
 export const Score = z
   .strictObject({
-    scoreVersion: z.literal(1),
+    scoreVersion: z.literal(3),
     /** Copied from the IR, so a score names exactly the code it came from. */
     repo: z.strictObject({ owner: z.string(), name: z.string(), commit: z.string() }),
-    bpm: z.int().min(40).max(200),
+    piece: Piece,
+    key: z.strictObject({ tonic: Tonic, mode: Mode }),
+    /** Quarter notes a minute, in every metre. */
+    bpm: z.int().min(40).max(240),
+    /** 16 for four beats in a bar, 12 for three beats (waltz) or two swaying ones (barcarolle). */
+    barTicks: z.union([z.literal(16), z.literal(12)]),
+    facts: Facts,
     /** Whole bars. */
     lengthTicks: Count,
+    /**
+     * The middle of a longer piece, in the key a fourth up. `owners`: others wrote most of the
+     * code, so the owner's plays here (rules section 3).
+     */
+    middle: z.strictObject({ start: Tick, length: Length, owners: z.boolean() }).nullable(),
     /** The two daily layers, kept so the UI can explain them. */
     layers: z.strictObject({ fullness: z.int().min(0).max(4), ci: CiState }),
-    players: z.array(Player), // continuo, then files by path, then the back desk if any
+    players: z.array(Player), // the continuo's bass and harp, the sections, the beat
     phrases: z.array(Phrase), // by start, then role, then symbol
-    notes: z.array(Note), // by start, then voice, then pitch, then player
+    notes: z.array(Note), // by start, then player, then pitch
   })
   .superRefine((score, ctx) => {
     for (const problem of consistencyProblems(score)) ctx.addIssue({ code: "custom", ...problem });
@@ -130,55 +183,54 @@ interface Problem {
   path: (string | number)[];
 }
 
-const VOICE_ORDER = Voice.options;
 const ROLE_ORDER = PhraseRole.options;
+const STRUCK = new Set<number>(Object.values(BEAT));
 
 /** Checks the cross-references a field-by-field schema cannot. Empty means consistent. */
 function consistencyProblems(score: z.infer<typeof Score>): Problem[] {
   const problems: Problem[] = [];
   const bad = (message: string, ...path: (string | number)[]) => problems.push({ message, path });
 
-  if (score.lengthTicks % TICKS_PER_BAR !== 0) bad("not whole bars", "lengthTicks");
+  if (score.lengthTicks % score.barTicks !== 0) bad("not whole bars", "lengthTicks");
+  if (score.middle && score.middle.start + score.middle.length > score.lengthTicks)
+    bad("ends after the score", "middle");
 
-  // Players: exactly one continuo first, files sorted by path, at most one back desk last.
-  const kinds = score.players.map((p) => p.kind);
-  if (kinds[0] !== "continuo") bad("the first player is not the continuo", "players", 0);
+  // Players: the continuo first, then the sections, each folder once, then the beat.
+  const paths = new Set<string | null>();
   score.players.forEach((p, i) => {
-    if (i > 0 && p.kind === "continuo") bad("a second continuo", "players", i);
-    if (p.kind === "back-desk" && i !== score.players.length - 1) {
-      bad("the back desk is not last", "players", i);
-    }
-    // Honesty rule: only failing CI is out of tune. "No CI configured" never is.
-    if (p.detuneCents !== 0 && score.layers.ci !== "failing") {
-      bad(`detuned while CI is ${score.layers.ci}`, "players", i, "detuneCents");
-    }
+    if ((p.kind === "continuo") !== i < 2) bad("the continuo is not the first two", "players", i);
+    // Honesty rule: the beat says there were commits lately.
+    if (p.kind === "beat" && score.layers.fullness === 0)
+      bad("a beat without commits", "players", i);
+    if (p.kind === "beat" && i !== score.players.length - 1)
+      bad("the beat is not last", "players", i);
+    if (p.kind !== "section") return;
+    if (paths.has(p.path)) bad("a folder with two sections", "players", i, "path");
+    paths.add(p.path);
   });
-  const paths = score.players.flatMap((p) => (p.kind === "file" ? [p.path] : []));
-  inOrder(paths, (a, b) => compare(a, b), "players", bad);
 
-  // Phrases: sorted, inside the score, devices sorted and unique.
+  // Phrases: sorted, inside the score, led by a section, devices sorted and unique.
   inOrder(
     score.phrases,
     (a, b) =>
       a.start - b.start ||
       ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) ||
-      compare(a.symbol, b.symbol),
+      compare(a.symbol ?? "", b.symbol ?? ""),
     "phrases",
     bad,
   );
   score.phrases.forEach((ph, i) => {
     if (ph.start + ph.length > score.lengthTicks) bad("ends after the score", "phrases", i);
-    inOrder(ph.devices, (a, b) => compare(a, b), `phrases[${i}].devices`, bad);
+    if (score.players[ph.player]?.kind !== "section") bad("not led by a section", "phrases", i);
+    if ((ph.role === "theme") !== (ph.symbol === null))
+      bad("only the theme has no symbol", "phrases", i);
+    inOrder(ph.devices, compare, `phrases[${i}].devices`, bad);
   });
 
   // Notes: sorted, inside the score and inside their phrase, pointing at real players.
   inOrder(
     score.notes,
-    (a, b) =>
-      a.start - b.start ||
-      VOICE_ORDER.indexOf(a.voice) - VOICE_ORDER.indexOf(b.voice) ||
-      a.pitch - b.pitch ||
-      a.player - b.player,
+    (a, b) => a.start - b.start || a.player - b.player || a.pitch - b.pitch,
     "notes",
     bad,
   );
@@ -187,9 +239,11 @@ function consistencyProblems(score: z.infer<typeof Score>): Problem[] {
     if (end > score.lengthTicks) bad("ends after the score", "notes", i);
     const player = score.players[n.player];
     if (player === undefined) bad("unknown player", "notes", i, "player");
-    if ((player?.kind === "continuo") !== (n.phrase === null)) {
-      bad("only the continuo plays outside a phrase", "notes", i, "phrase");
+    if ((player?.kind !== "section") !== (n.phrase === null)) {
+      bad("only sections play phrases", "notes", i, "phrase");
     }
+    if (player?.kind === "beat" && !STRUCK.has(n.pitch))
+      bad("nothing to strike", "notes", i, "pitch");
     if (n.phrase !== null) {
       const ph = score.phrases[n.phrase];
       if (ph === undefined) bad("unknown phrase", "notes", i, "phrase");

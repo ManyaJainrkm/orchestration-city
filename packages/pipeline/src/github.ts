@@ -2,9 +2,10 @@
  * Read-only GitHub REST calls the pipeline needs each day: commits in the activity window
  * and workflow runs. Network only; the rules that read the results are pure functions.
  */
-import { computeCiState, type CiResult, type WorkflowRun } from "./ci-state.ts";
+import { computeCiState, workflowRuns, type CiResult, type WorkflowRun } from "./ci-state.ts";
 import { parseNextLink } from "./audit.ts";
-import type { ScoreContext } from "@orchestration-city/schema";
+import { brokenBranches, FAILING_DAYS, incidentsIn } from "./incidents.ts";
+import type { Incident, ScoreContext } from "@orchestration-city/schema";
 
 export interface GitHub {
   get(url: string): Promise<{ data: unknown; next: string | null }>;
@@ -43,13 +44,27 @@ export function github(token: string, agent: string): GitHub {
 export interface Daily {
   commitsInWindow: number;
   ci: CiResult;
+  /** The failures in GitHub's run history that count (incidents.ts), newest first. */
+  incidents: Incident[];
 }
 
-/** Commits on the default branch in the window, and the CI state (PLAN 4.6). */
+/** Pages of a hundred runs read back for the record of incidents. */
+const RUN_PAGES = 5;
+/** Of the owner's other branches with a failure, how many are looked at. */
+const SIDE_BRANCHES = 5;
+
+/** Commits on the default branch in the window, the CI state (PLAN 4.6) and its incidents. */
 export async function fetchDaily(
   gh: GitHub,
   repo: { owner: string; name: string; ciWorkflows: readonly string[] },
-  options: { now: Date; windowDays: number; staleAfterDays: number },
+  options: {
+    now: Date;
+    windowDays: number;
+    staleAfterDays: number;
+    /** Whose city it is, to look back on their other branches too. */
+    login?: string;
+    failingDays?: number;
+  },
 ): Promise<Daily> {
   const base = `https://api.github.com/repos/${repo.owner}/${repo.name}`;
   const branch = ((await gh.get(base)).data as { default_branch: string }).default_branch;
@@ -60,42 +75,50 @@ export async function fetchDaily(
     commitsInWindow += (page.data as unknown[]).length;
     url = page.next;
   }
-  let runs: WorkflowRun[] = [];
+  const runs: WorkflowRun[] = [];
   let fetchOk = true;
   try {
-    const url = `${base}/actions/runs?branch=${encodeURIComponent(branch)}&per_page=100`;
-    const data = (await gh.get(url)).data as { workflow_runs: Record<string, unknown>[] };
-    runs = data.workflow_runs.map((r) => ({
-      id: Number(r.id),
-      workflowPath: String(r.path).replace(/@.*$/, ""),
-      branch: String(r.head_branch),
-      status: String(r.status),
-      conclusion: r.conclusion === null ? null : String(r.conclusion),
-      createdAt: String(r.created_at),
-      url: String(r.html_url),
-    }));
+    let url: string | null =
+      `${base}/actions/runs?branch=${encodeURIComponent(branch)}&per_page=100`;
+    for (let page = 0; url && page < RUN_PAGES; page++) {
+      const answer = await gh.get(url);
+      runs.push(...workflowRuns(answer.data));
+      url = answer.next;
+    }
   } catch {
-    fetchOk = false;
+    fetchOk = runs.length > 0;
   }
-  const ci = computeCiState({
+  const login = options.login ?? "";
+  if (login)
+    try {
+      const mine = `${base}/actions/runs?actor=${encodeURIComponent(login)}&status=failure&per_page=100`;
+      const failures = workflowRuns((await gh.get(mine)).data);
+      for (const side of brokenBranches(failures, {
+        login,
+        defaultBranch: branch,
+        most: SIDE_BRANCHES,
+      })) {
+        const url = `${base}/actions/runs?branch=${encodeURIComponent(side)}&per_page=100`;
+        runs.push(...workflowRuns((await gh.get(url)).data));
+      }
+    } catch {
+      // Without them the record holds the default branch's failures only.
+    }
+  const about = {
+    login,
     configured: repo.ciWorkflows,
     runs,
     defaultBranch: branch,
     now: options.now.toISOString(),
-    staleAfterDays: options.staleAfterDays,
-    fetchOk,
-  });
-  return { commitsInWindow, ci };
+  };
+  const ci = computeCiState({ ...about, staleAfterDays: options.staleAfterDays, fetchOk });
+  const failingDays = options.failingDays ?? FAILING_DAYS;
+  return { commitsInWindow, ci, incidents: incidentsIn({ ...about, repo, failingDays }) };
 }
 
-/** The compiler's daily input for one repo of a hall. */
-export function scoreContext(
-  hall: { key: { tonic: ScoreContext["key"]["tonic"] }; bpm: number },
-  daily: Daily,
-): ScoreContext {
+/** The compiler's daily input for one repo. */
+export function scoreContext(daily: Daily): ScoreContext {
   return {
-    key: { tonic: hall.key.tonic, mode: "minor" },
-    bpm: hall.bpm,
     commitsInWindow: daily.commitsInWindow,
     ci: { state: daily.ci.state, consecutiveFailures: daily.ci.consecutiveFailures ?? 0 },
   };
@@ -110,6 +133,10 @@ export interface NoteFacts {
   upstream: { owner: string; name: string } | null;
   /** The owner's commits on the default branch, newest first. */
   ownerCommits: { commit: string; at: string }[];
+  /** For a fork, the owner's commits on its other branches, newest first (D50). */
+  branchCommits: { commit: string; at: string }[];
+  /** For a fork, the owner's pull requests merged inside it, newest first. */
+  pulls: { number: number; title: string; mergedAt: string }[];
   allCommits: number;
   ci: CiResult;
 }
@@ -149,14 +176,83 @@ export async function fetchNote(
   };
   const ownerCommits = await commits(login);
   const allCommits = (await commits(null)).length;
+  const parent = info.parent ? { owner: info.parent.owner.login, name: info.parent.name } : null;
+  const work = parent
+    ? await forkWork(gh, repo, parent, login, info.default_branch)
+    : { branchCommits: [], pulls: [] };
   const { ci } = await fetchDaily(gh, { ...repo, ciWorkflows: options.ciWorkflows }, options);
   const description = info.description?.trim() ?? "";
   return {
     description: description === "" ? null : description,
     languages,
-    upstream: info.parent ? { owner: info.parent.owner.login, name: info.parent.name } : null,
+    upstream: parent,
     ownerCommits,
+    ...work,
     allCommits,
     ci,
+  };
+}
+
+/** At most this many branches of a fork are searched for the owner's commits. */
+const MOST_BRANCHES = 30;
+
+/**
+ * The owner's work in a fork that is not on its default branch (D50). Large projects take
+ * changes on version branches, so a fork's default branch can hold none of them. Searched:
+ * the branches the upstream does not have, and those the owner's own pull requests were
+ * merged into. Merge commits are left out: the commits they merge are already counted.
+ */
+export async function forkWork(
+  gh: GitHub,
+  fork: { owner: string; name: string },
+  upstream: { owner: string; name: string },
+  login: string,
+  defaultBranch: string,
+): Promise<Pick<NoteFacts, "branchCommits" | "pulls">> {
+  const all = async (url: string) => {
+    const out: unknown[] = [];
+    for (let next: string | null = url; next;) {
+      const page = await gh.get(next);
+      out.push(...(page.data as unknown[]));
+      next = page.next;
+    }
+    return out;
+  };
+  const at = (r: { owner: string; name: string }) =>
+    `https://api.github.com/repos/${r.owner}/${r.name}`;
+  const branches = async (r: { owner: string; name: string }) =>
+    ((await all(`${at(r)}/branches?per_page=100`)) as { name: string }[]).map((b) => b.name);
+
+  const mine = (
+    (await all(`${at(fork)}/pulls?state=closed&per_page=100`)) as {
+      number: number;
+      title: string;
+      merged_at: string | null;
+      user: { login: string } | null;
+      base: { ref: string };
+    }[]
+  ).filter((p) => p.merged_at !== null && p.user?.login.toLowerCase() === login.toLowerCase());
+  const theirs = new Set(await branches(upstream));
+  const added = (await branches(fork)).filter((b) => !theirs.has(b));
+  const search = [...new Set([...mine.map((p) => p.base.ref), ...added])]
+    .filter((b) => b !== defaultBranch)
+    .slice(0, MOST_BRANCHES);
+
+  const found = new Map<string, string>();
+  for (const branch of search) {
+    const url = `${at(fork)}/commits?sha=${encodeURIComponent(branch)}&author=${encodeURIComponent(login)}&per_page=100`;
+    const commits = (await gh.get(url)).data as {
+      sha: string;
+      commit: { author: { date: string } };
+      parents: unknown[];
+    }[];
+    for (const c of commits) if (c.parents.length < 2) found.set(c.sha, c.commit.author.date);
+  }
+  const newest = (a: { at: string }, b: { at: string }) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0);
+  return {
+    branchCommits: [...found].map(([commit, at]) => ({ commit, at })).sort(newest),
+    pulls: mine
+      .map((p) => ({ number: p.number, title: p.title, mergedAt: p.merged_at ?? "" }))
+      .sort((a, b) => (a.mergedAt < b.mergedAt ? 1 : -1)),
   };
 }

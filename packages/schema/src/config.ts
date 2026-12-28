@@ -64,13 +64,6 @@ export type RepoConfig = z.infer<typeof RepoConfig>;
 export const HallConfig = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   title: z.string(),
-  /** Musical identity of the hall. Kept as data so later halls only add config. */
-  key: z.object({
-    tonic: z.enum(["C", "D", "E", "F", "G", "A", "B"]),
-    mode: z.enum(["major", "minor"]),
-  }),
-  bpm: z.number().int().min(40).max(200),
-  feel: z.enum(["straight", "half-time"]),
   /** A discovered repo tagged on GitHub with any of these topics joins this hall (D36). */
   topics: z.array(z.string().regex(/^[a-z0-9-]+$/)).optional(),
   /** Repos named on purpose, in order. Discovered repos follow them. */
@@ -93,8 +86,40 @@ export const CityConfig = z
     ciStaleAfterDays: z.number().int().positive(),
     /** Window for the "fullness" layer. */
     activityWindowDays: z.number().int().positive(),
+    /** When La Diva comes (docs/la-diva.md). */
+    laDiva: z
+      .strictObject({
+        /** Days the default branch must have been failing. */
+        failingDays: z.number().int().positive(),
+        /** Repos she never comes for, as "owner/name". Their failures are still recorded. */
+        excused: z.array(z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/)),
+      })
+      .default({ failingDays: 3, excused: [] }),
     halls: z.array(HallConfig).min(1),
     classified: z.array(ClassifiedBuilding),
+    /**
+     * Where a project can be used by the public, as "owner/name": its address. Written by the
+     * owner, never read from a repo, and only https. It works for discovered repos too.
+     */
+    live: z
+      .record(
+        z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/, 'expected "owner/name"'),
+        z.url({ protocol: /^https$/ }),
+      )
+      .optional(),
+    /**
+     * What the owner owned in a team repo, as "owner/name": one line in the owner's own words.
+     * Never written or guessed by a tool. It works for discovered repos too.
+     */
+    owned: z
+      .record(
+        z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/, 'expected "owner/name"'),
+        z
+          .string()
+          .regex(/^\S.*\S$/, "one line, without spaces at its ends")
+          .max(160),
+      )
+      .optional(),
     /**
      * Finding the owner's repos each run (D36): public, not forks, not archived, not empty,
      * at least minAgeDays old, mostly in one of the analyzer's languages, not excluded and
