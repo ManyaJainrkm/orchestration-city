@@ -9,6 +9,7 @@ const BROWSER_SAFE = [
   "packages/analyzer/src/index.ts",
   "packages/compiler/src/index.ts",
   "packages/player/src/index.ts",
+  "packages/pipeline/src/browser.ts",
 ];
 
 let failed = false;

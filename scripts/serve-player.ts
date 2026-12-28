@@ -45,6 +45,8 @@ createServer((req, res) => {
     if (url.pathname === "/")
       return send(readFileSync(join(ROOT, "apps/player/index.html")), TYPES[".html"] ?? "");
     if (url.pathname === "/main.js") return send(js, TYPES[".js"] ?? "");
+    if (url.pathname === "/sounds.json")
+      return send(readFileSync(join(ROOT, "apps/web/src/sound/sounds.json")), TYPES[".json"] ?? "");
     if (url.pathname === "/score/") {
       const files = readdirSync(join(ROOT, ".cache/score"))
         .filter((f) => f.endsWith(".json"))
@@ -53,7 +55,7 @@ createServer((req, res) => {
     }
     for (const [prefix, base] of [
       ["/score/", join(ROOT, ".cache/score")],
-      ["/samples/", join(ROOT, ".cache/samples")],
+      ["/samples/", join(ROOT, ".cache/sounds")],
     ] as const) {
       if (!url.pathname.startsWith(prefix)) continue;
       const path = inside(base, url.pathname.slice(prefix.length));

@@ -23,6 +23,7 @@ import {
   type TreeEntry,
   type TreeSummary,
   type WorkflowRun,
+  workflowRuns,
 } from "@orchestration-city/pipeline";
 import { CityConfig, type RepoConfig } from "@orchestration-city/schema";
 
@@ -136,18 +137,10 @@ async function auditRepo(repo: RepoConfig, cfg: CityConfig, now: Date): Promise<
   let runs: WorkflowRun[] = [];
   let fetchOk = true;
   try {
-    const { data } = await getJson<{ workflow_runs: Record<string, unknown>[] }>(
+    const { data } = await getJson<unknown>(
       `${base}/actions/runs?branch=${encodeURIComponent(branch)}&per_page=100`,
     );
-    runs = data.workflow_runs.map((r) => ({
-      id: Number(r.id),
-      workflowPath: String(r.path).replace(/@.*$/, ""),
-      branch: String(r.head_branch),
-      status: String(r.status),
-      conclusion: r.conclusion === null ? null : String(r.conclusion),
-      createdAt: String(r.created_at),
-      url: String(r.html_url),
-    }));
+    runs = workflowRuns(data);
   } catch (err) {
     fetchOk = false;
     errors.push(String(err));

@@ -3,7 +3,7 @@
  * Web Audio directly, from the shared trigger plan. The hall stage adds the shared
  * transport that visuals read from (PLAN 4.8).
  */
-import { parseSfz, plan, type Orchestra, type Trigger } from "@orchestration-city/player";
+import { type Orchestra, plan, type Trigger } from "@orchestration-city/player";
 import { Score } from "@orchestration-city/schema";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -23,27 +23,12 @@ async function getJson(url: string): Promise<unknown> {
   return res.json();
 }
 
-async function getText(url: string): Promise<string> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`${url}: ${String(res.status)}`);
-  return res.text();
-}
-
-async function orchestra(): Promise<Orchestra> {
-  const sfz = async (name: string) => parseSfz(await getText(`/samples/sfz/${name}`));
-  return {
-    violin: await sfz("ViolinEnsSusVib.sfz"),
-    viola: await sfz("ViolaEnsSusVib.sfz"),
-    violaShort: await sfz("ViolaEnsSpic.sfz"),
-    cello: await sfz("CelloEnsSusVib.sfz"),
-    bass: await sfz("ContrabassSusVB.sfz"),
-  };
-}
+const orchestra = async () => (await getJson("/sounds.json")) as Orchestra;
 
 async function buffer(audio: AudioContext, path: string): Promise<AudioBuffer> {
   const known = buffers.get(path);
   if (known) return known;
-  const res = await fetch(`/samples/${path.split("/").map(encodeURIComponent).join("/")}`);
+  const res = await fetch(`/samples/${encodeURIComponent(path)}.wav`);
   const decoded = await audio.decodeAudioData(await res.arrayBuffer());
   buffers.set(path, decoded);
   return decoded;
@@ -58,7 +43,9 @@ function schedule(audio: AudioContext, out: AudioNode, t: Trigger, at: number, b
   env.gain.setValueAtTime(t.gain, start);
   env.gain.setValueAtTime(t.gain, start + t.hold);
   env.gain.linearRampToValueAtTime(0, start + t.hold + t.release);
-  src.connect(env).connect(out);
+  const pan = audio.createStereoPanner();
+  pan.pan.value = t.pan;
+  src.connect(env).connect(pan).connect(out);
   src.start(start);
   src.stop(start + t.hold + t.release + 0.05);
   sources.push(src);
@@ -98,10 +85,10 @@ async function play() {
     const buf = byPath.get(t.sample);
     if (buf && master) schedule(audio, master, t, at, buf);
   }
-  const secondsPerBar = (60 / score.bpm) * 4;
-  status.textContent = `Playing ${file.replace(/\.json$/, "")}: ${String(score.lengthTicks / 16)} bars, fullness ${String(score.layers.fullness)}, CI ${score.layers.ci}.`;
+  const ticksPerSecond = score.bpm / 15;
+  status.textContent = `Playing ${file.replace(/\.json$/, "")}: ${score.piece} in ${score.key.tonic} ${score.key.mode}, ${String(score.lengthTicks / score.barTicks)} bars, fullness ${String(score.layers.fullness)}, CI ${score.layers.ci}.`;
   timer = window.setInterval(() => {
-    const tick = ((audio.currentTime - at) / secondsPerBar) * 16;
+    const tick = (audio.currentTime - at) * ticksPerSecond;
     score.phrases.forEach((p, i) => {
       rows.children[i]?.classList.toggle("now", p.start <= tick && tick < p.start + p.length);
     });
@@ -113,10 +100,11 @@ function showPhrases(score: Score) {
     ...score.phrases.map((p) => {
       const tr = document.createElement("tr");
       for (const text of [
-        String(p.start / 16 + 1),
+        String(p.start / score.barTicks + 1),
         p.role,
-        p.reach,
-        p.symbol.split("/").slice(2).join("/"),
+        p.reach ?? "",
+        p.symbol?.split("/").slice(2).join("/") ?? "the repo's name",
+        p.letters,
         p.devices.join(", "),
       ]) {
         const td = document.createElement("td");
