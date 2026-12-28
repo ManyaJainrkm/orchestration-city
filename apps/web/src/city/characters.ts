@@ -85,6 +85,8 @@ export interface Model {
 export interface Pose {
   angles: Partial<Record<Bone, V3>>;
   lift: number;
+  /** How far the hips are ahead of the feet they stood on: behind, on a bicycle's saddle. */
+  ahead?: number;
 }
 
 // --------------------------------------------------------------------------- matrices
@@ -115,7 +117,8 @@ export class Rig {
       const r = pose.angles[bone];
       tmpE.set(r?.[0] ?? 0, r?.[1] ?? 0, r?.[2] ?? 0, "YXZ");
       tmpQ.setFromEuler(tmpE);
-      tmpV.set(at[0], at[1] + (bone === "hips" ? pose.lift : 0), at[2]);
+      const hips = bone === "hips";
+      tmpV.set(at[0], at[1] + (hips ? pose.lift : 0), at[2] + (hips ? (pose.ahead ?? 0) : 0));
       this.local.compose(tmpV, tmpQ, ONE);
       const out = this.bones.get(bone);
       if (!out) continue;

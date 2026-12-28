@@ -26,6 +26,10 @@ export interface VisitorInput {
   nearHall?: boolean;
   /** True on the frame her feet drop to lower ground. */
   stepDown?: boolean;
+  /** True while she sits, or sits down; false stands her up again. */
+  seated?: boolean;
+  /** Where she looks while seated, in radians to her left. */
+  looking?: number;
 }
 
 /** Running speed (CityView's RUN_SPEED) that counts as a full gait. */
@@ -62,6 +66,7 @@ export class VisitorAnimator {
     time: 0,
     wobble: 0,
     shift: 0,
+    sit: 0,
   };
   private idle = 0;
   private next = 4.5;
@@ -95,9 +100,19 @@ export class VisitorAnimator {
     if (input.stepDown && speed > 0.5) st.wobble = 1;
     st.wobble = Math.max(0, st.wobble - dt * 2.2);
 
+    // About half a second down, and up again.
+    const sit = input.seated ? 1 : 0;
+    st.sit += Math.sign(sit - st.sit) * Math.min(Math.abs(sit - st.sit), dt * 2.2);
+
     let yaw = input.turning * 0.35;
     let pitch = 0;
-    if (speed > 0.15 || input.turning !== 0) {
+    if (input.seated) {
+      this.idle = 0;
+      this.beats = null;
+      st.gesture = "none";
+      st.amount = 0;
+      yaw = input.looking ?? 0;
+    } else if (speed > 0.15 || input.turning !== 0) {
       this.idle = 0;
       this.beats = null;
       this.next = 4.5;

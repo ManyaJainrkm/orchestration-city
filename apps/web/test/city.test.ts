@@ -32,7 +32,7 @@ import {
   unstack,
   weatherFor,
 } from "../src/city/layout.ts";
-import { fit, fovFor } from "../src/city/CityView.tsx";
+import { fit, fovFor } from "../src/city/frame.tsx";
 import { follow, START } from "../src/city/walk.ts";
 import { bearing, gatesOf } from "../src/city/wayfinding.ts";
 import { hexToRgb, nearest, PALETTE, PALETTE_RGB, SWATCHES } from "../src/city/palette.ts";
@@ -45,17 +45,23 @@ function repo(name: string, ci: SiteCi = { state: "no-ci" }, lines = 1000): Repo
     commit: "a".repeat(40),
     stale: false,
     summary: null,
+    owned: null,
+    live: null,
     capabilities: [],
     ci,
-    activity: { commitsInWindow: 0, windowDays: 30 },
+    activity: { commitsInWindow: 0, windowDays: 30, orMore: false },
     code: {
       analyzedFiles: 1,
       failedFiles: 0,
       skippedFiles: 0,
+      unreadFiles: 0,
       lines,
       ownerLines: 1,
       templateLines: 0,
     },
+    files: [],
+    links: [],
+    languages: [],
     evidence: [],
   };
 }
@@ -63,6 +69,8 @@ function repo(name: string, ci: SiteCi = { state: "no-ci" }, lines = 1000): Repo
 function city(repos: number, classified = 1): City {
   return {
     siteVersion: 1,
+    incidents: { record: [], summons: [], failingDays: 3 },
+    visitor: null,
     halls: [
       {
         id: "ai",
@@ -76,6 +84,7 @@ function city(repos: number, classified = 1): City {
     })),
     conservatoire: [],
     bandstand: [],
+    forgotten: [],
   };
 }
 
@@ -84,11 +93,11 @@ describe("plazaLayout", () => {
     const lots = plazaLayout(city(5));
     expect(lots.map((l) => l.label)).toEqual(["r0", "r1", "r2", "r3", "r4", "Classified"]);
     expect(lots.map((l) => l.href)).toEqual([
-      "#/repo/ManyaJainrkm/r0",
-      "#/repo/ManyaJainrkm/r1",
-      "#/repo/ManyaJainrkm/r2",
-      "#/repo/ManyaJainrkm/r3",
-      "#/repo/ManyaJainrkm/r4",
+      "#/hall/ManyaJainrkm/r0",
+      "#/hall/ManyaJainrkm/r1",
+      "#/hall/ManyaJainrkm/r2",
+      "#/hall/ManyaJainrkm/r3",
+      "#/hall/ManyaJainrkm/r4",
       null,
     ]);
     expect(lots.at(-1)?.classified).toBe(true);
@@ -254,9 +263,9 @@ describe("storeysFor", () => {
 });
 
 describe("palette", () => {
-  it("has 64 different swatches", () => {
-    expect(SWATCHES).toHaveLength(64);
-    expect(new Set(SWATCHES).size).toBe(64);
+  it("has 98 different swatches", () => {
+    expect(SWATCHES).toHaveLength(98);
+    expect(new Set(SWATCHES).size).toBe(98);
   });
 
   it("names only swatches, so every material lands on the palette", () => {

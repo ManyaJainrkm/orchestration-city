@@ -99,7 +99,8 @@ export function fingerPosts(lots: readonly Lot[]): FingerPost[] {
     const { length } = canalFrame(br.segment);
     const s = br.t * length;
     for (const side of [-1, 1])
-      spots.push(besideCanal(br.segment, s + 5.5, side * (CANAL_HALF_WIDTH + 2.6)));
+      // Far enough from the bridge not to stand in front of La Diva's memorial.
+      spots.push(besideCanal(br.segment, s + 9, side * (CANAL_HALF_WIDTH + 2.6)));
   }
   // Each post first names its two nearest halls; a hall no post names yet then gets a board
   // on the post nearest it with room; spare boards go to the next nearest.

@@ -1,11 +1,12 @@
 import type { EvidenceSymbol, RepoCard } from "@orchestration-city/schema";
 import { useMemo, useState } from "react";
 import { Ci } from "./Ci.tsx";
+import type { Ways } from "./ways.ts";
 import { percent, permalink, place, plural, REACH_TEXT, repoUrl } from "./lib.ts";
 
 const REACHES: EvidenceSymbol["reach"][] = ["entry", "resolved", "inferred", "unreferenced"];
 
-export function Evidence({ repo }: { repo: RepoCard }) {
+export function Evidence({ repo, ways }: { repo: RepoCard; ways: Ways }) {
   const [reach, setReach] = useState<EvidenceSymbol["reach"] | "all">("all");
   const counts = useMemo(() => {
     const c = { entry: 0, resolved: 0, inferred: 0, unreferenced: 0 };
@@ -18,10 +19,10 @@ export function Evidence({ repo }: { repo: RepoCard }) {
   return (
     <section className="evidence">
       <p>
-        <a href="#/">All projects</a>
+        <a href={ways.list}>All projects</a>
       </p>
       <h1 tabIndex={-1}>
-        Evidence:{" "}
+        {ways.login ? "The code of" : "Evidence:"}{" "}
         <a href={repoUrl(repo)}>
           {repo.owner}/{repo.name}
         </a>
@@ -42,18 +43,29 @@ export function Evidence({ repo }: { repo: RepoCard }) {
             {code.failedFiles > 0 && <>{plural(code.failedFiles, "file")} could not be parsed. </>}
             {plural(code.skippedFiles, "file")} skipped (generated, vendored, too large or other
             languages).
-          </dd>
-        </div>
-        <div>
-          <dt>Mine</dt>
-          <dd>
-            {percent(code.ownerLines, code.lines)} of the lines, by git blame
-            {code.templateLines > 0 && (
-              <>, not counting {plural(code.templateLines, "line")} of starter template</>
+            {code.unreadFiles > 0 && (
+              <> {plural(code.unreadFiles, "more file")} not read, to keep the download small.</>
             )}
-            .
           </dd>
         </div>
+        {repo.ownership === "team" && repo.owned && (
+          <div>
+            <dt>What I owned</dt>
+            <dd>{repo.owned}</dd>
+          </div>
+        )}
+        {repo.ownership === "own" && !ways.login && (
+          <div>
+            <dt>In my commits</dt>
+            <dd>
+              {percent(code.ownerLines, code.lines)} of the lines, by git blame
+              {code.templateLines > 0 && (
+                <>, not counting {plural(code.templateLines, "line")} of starter template</>
+              )}
+              .
+            </dd>
+          </div>
+        )}
         <div>
           <dt>Commit</dt>
           <dd>
@@ -89,11 +101,24 @@ export function Evidence({ repo }: { repo: RepoCard }) {
         </>
       )}
 
-      <h2>Functions I wrote</h2>
-      <p className="note">
-        Functions and methods where git blame credits me with most of the lines. Blame credits the
-        last person to change a line, not who designed it. Teammates' code is not listed.
-      </p>
+      {ways.login ? (
+        <>
+          <h2>Functions</h2>
+          <p className="note">
+            Every function and method the city could read in this repo, whoever wrote it. Who wrote
+            which line needs a GitHub sign-in, so this page does not say.
+          </p>
+        </>
+      ) : (
+        <>
+          <h2>Functions in my commits</h2>
+          <p className="note">
+            Functions and methods where git blame credits my commits with most of the lines. Blame
+            goes by the last commit to change a line, not by who designed it. Teammates' code is not
+            listed.
+          </p>
+        </>
+      )}
       <fieldset className="filter">
         <legend>Show</legend>
         <label>

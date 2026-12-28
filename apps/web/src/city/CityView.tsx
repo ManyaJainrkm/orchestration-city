@@ -7,10 +7,20 @@
  */
 import type { City } from "@orchestration-city/schema";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import type { ScoreOf } from "../data.ts";
+import { Volume } from "../hall/Concert.tsx";
 import { plural } from "../lib.ts";
+import { concertKey, type Door, Doors } from "../sound/concerts.ts";
+import { Commotion } from "../sound/evening.ts";
+import { Metal } from "../sound/metal.ts";
+import { onFirstTouch, started, unlock } from "../sound/mixer.ts";
+import { tunesAt } from "../sound/tape.ts";
+import { Street } from "../sound/street.ts";
+import { SITE_OWNER, waysOf } from "../ways.ts";
 import {
-  type PointerEvent,
+  lazy,
   type RefObject,
+  Suspense,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -20,6 +30,7 @@ import {
 import { type Camera, PerspectiveCamera, Vector3 } from "three";
 import {
   CAMERA,
+  CANAL,
   cityBlocks,
   fromLocal,
   hidden,
@@ -33,52 +44,57 @@ import {
   unstack,
   VENUE,
 } from "./layout.ts";
+import {
+  type Fit,
+  fit,
+  fovFor,
+  hasWebgl2,
+  type Input,
+  LookPicker,
+  PerfProbe,
+  useWalkControls,
+} from "./frame.tsx";
 import { PixelPass } from "./PixelPass.tsx";
-import { obstacles, Plaza } from "./Plaza.tsx";
+import { season } from "./season.ts";
+import { carsNow, musicians, obstacles, Plaza, THEATRE_COLUMNS } from "./Plaza.tsx";
+import { Bicycle } from "./Bicycle.tsx";
 import { visitor } from "./Crowd.tsx";
-import { CAMERA_BACK, follow, groundAt, move, START, type Walker } from "./walk.ts";
+import { Cyclist } from "./cyclist.ts";
+import { Company, turned } from "./friends/company.ts";
+import { Friends } from "./friends/Friends.tsx";
+import { load, save } from "./friends/memory.ts";
+import { Streets } from "./friends/paths.ts";
+import { scare } from "./friends/scare.ts";
+import { TalkBox } from "./friends/TalkBox.tsx";
+import { type Shot, shotOf } from "./friends/view.ts";
+import { TOP_SPEED } from "./ride.ts";
+import { scenery } from "./sight.ts";
+import { CAMERA_BACK, canStand, follow, groundAt, move, START, tilt, type Walker } from "./walk.ts";
+import type { VisitorState } from "./cast.ts";
+import { getLook } from "./visitorLook.ts";
 import { VisitorAnimator } from "./visitorMotion.ts";
 import { cornerView, drawMap, MAP_SIZE, onMap, PLAN_SIZE, planView } from "./cornerMap.ts";
+import { viewAt } from "./diva/camera.ts";
+import { advance, drama } from "./diva/drama.ts";
+import { memorialAt } from "./diva/storm.ts";
+import { tremorAt } from "./diva/tremor.ts";
+import { Playbill } from "./diva/Playbill.tsx";
+import { folklore, folkSolids } from "./diva/folklore.ts";
+import { BALCONY, MEMORIAL } from "./diva/stage.ts";
+import { useEvening } from "./diva/useEvening.ts";
 import { ARROWS, bearing, byDistance, distanceWords, fingerPosts, gatesOf } from "./wayfinding.ts";
 
-/** Internal frame height in pixels. Tuned on a phone; see the frame-rate check. */
-const INTERNAL_HEIGHT = 270;
+/** Her memorial is always in the plaza; La Diva herself is fetched only when she comes. */
+const Memorial = lazy(() => import("./diva/Memorial.tsx"));
+const Folklore = lazy(() => import("./diva/Folklore.tsx").then((m) => ({ default: m.Folklore })));
+const Diva = lazy(() => import("./diva/Diva.tsx"));
+const Replay = lazy(() => import("./diva/Replay.tsx"));
+const Havoc = lazy(() => import("./diva/Havoc.tsx"));
 
-/**
- * The narrowest the view may get across, in degrees, so a phone held upright still sees
- * the water, the square across it and the cafes beside it.
- */
-const MIN_HORIZONTAL_FOV = 48;
-
-/** Vertical field of view: the design's on wide screens, wider on narrow ones. */
-export function fovFor(aspect: number): number {
-  const rad = Math.PI / 180;
-  const needed = (2 * Math.atan(Math.tan((MIN_HORIZONTAL_FOV / 2) * rad) / aspect)) / rad;
-  return Math.max(CAMERA.fov, needed);
-}
-
-interface Fit {
-  w: number;
-  h: number;
-  scale: number;
-}
-
-/** The internal size and the whole-number scale that fill a box best. */
-export function fit(width: number, height: number): Fit {
-  const scale = Math.max(1, Math.round(height / INTERNAL_HEIGHT));
-  return { w: Math.floor(width / scale), h: Math.floor(height / scale), scale };
-}
-
-/** What the visitor is asking for: held keys, and drags since the last frame. */
-interface Input {
-  /** -1 back, 0, 1 forward. */
-  walk: number;
-  /** -1 left, 0, 1 right. */
-  turn: number;
-  run: boolean;
-  /** Metres and radians dragged since the last frame. */
-  dragWalk: number;
-  dragTurn: number;
+/** Moves the evening on, before anything that reads its clock (diva/drama.ts). */
+function Evening({ still, onTick }: { still: boolean; onTick: (over: boolean) => void }) {
+  useFrame((_, delta) => onTick(advance(still ? 0 : Math.min(delta, 0.1))), -1);
+  return null;
 }
 
 /** Metres a second: a light jog, and with Shift a sprint. */
@@ -116,7 +132,16 @@ function Explorer({
   map,
   here,
   go,
+  sounds,
+  riding,
+  onOpen,
   onEnter,
+  onSteer,
+  extra,
+  onNear,
+  still,
+  company,
+  busy,
 }: {
   lots: Lot[];
   input: RefObject<Input>;
@@ -129,10 +154,27 @@ function Explorer({
   here: RefObject<Walker>;
   /** A hall to go straight to, in front of its gates (quick travel); cleared once there. */
   go: RefObject<Lot | Walker | null>;
+  /** What is heard in the street, once sound has started. */
+  sounds: RefObject<Sounds | null>;
+  /** Whether the visitor wants to be on the bicycle. */
+  riding: RefObject<boolean>;
+  /** Called once the city is drawn. */
+  onOpen: () => void;
   /** Called once when the visitor walks in through a hall's open gates. */
   onEnter: (lot: Lot) => void;
+  /** Called when the visitor takes the camera back from La Diva's film. */
+  onSteer: () => void;
+  /** What else stands in the way: her memorial, and the notices about her. */
+  extra: readonly Solid[];
+  /** Called when the visitor comes up to her memorial, and when they leave it. */
+  onNear: (near: boolean) => void;
+  /** Less motion was asked for. */
+  still: boolean;
+  /** The visitor's friends (friends/), and whether the city is busy with something else. */
+  company: Company;
+  busy: RefObject<boolean>;
 }) {
-  const { camera, size, invalidate } = useThree();
+  const { camera, size, invalidate, gl } = useThree();
   const blocks = useMemo(() => cityBlocks(lots), [lots]);
   // The buildings, plus the trunks and posts once the plaza has been built.
   const all = useRef<(Solid & { key?: string })[]>([]);
@@ -140,10 +182,28 @@ function Explorer({
   const entered = useRef(false);
   const animator = useRef(new VisitorAnimator());
   const lastGround = useRef(0);
+  const drawn = useRef(0);
+  const cyclist = useRef<Cyclist | null>(null);
+  useEffect(
+    () => () => {
+      cyclist.current?.leave();
+      cyclist.current = null;
+    },
+    [],
+  );
+  /** How far the figure is turned from the walker's heading: 0 forward, PI facing the camera. */
+  const turnedBack = useRef(0);
   // Speed and turn rate now, eased toward what the input asks for.
   const velocity = useRef(0);
   const spin = useRef(0);
   const view = useRef<{ eye: Vector3; look: Vector3 } | null>(null);
+  const filmed = useRef(false);
+  const streets = useRef<Streets | null>(null);
+  /** The view of whoever talks: to come, being turned to, held, or given up by moving. */
+  const talkView = useRef<"none" | "wait" | "turn" | "held" | "free">("none");
+  /** Where the camera stands for it, and what for. */
+  const talkShot = useRef<(Shot & { of: string }) | null>(null);
+  const atMemorial = useRef(false);
   const sizes = useRef<{ w: number; h: number }[] | null>(null);
   const last = useRef("");
   const mapDrawn = useRef("");
@@ -162,16 +222,31 @@ function Explorer({
   }, [camera, size.width, size.height, invalidate]);
 
   useFrame((_, delta) => {
-    if (all.current.length !== blocks.length + obstacles.length)
-      all.current = [...blocks, ...obstacles];
+    // The first frame is the slow one: once a second one comes, the city is there to see.
+    if (drawn.current < 2 && ++drawn.current === 2) onOpen();
+    else if (drawn.current < 2) invalidate();
+    if (all.current.length !== blocks.length + obstacles.length + extra.length)
+      all.current = [...blocks, ...obstacles, ...extra];
     const solids = all.current;
     const dt = Math.min(delta, 0.1);
     if (go.current) {
       walker.current = "key" in go.current ? atGates(go.current) : go.current;
       go.current = null;
       view.current = null;
+      cyclist.current?.arrive();
+    }
+    const bike = (cyclist.current ??= new Cyclist(solids));
+    if (riding.current !== bike.on) {
+      walker.current = bike.on ? bike.dismount(walker.current, solids) : bike.mount(walker.current);
+      velocity.current = 0;
+      turnedBack.current = 0;
     }
     const i = input.current;
+    // Any key or drag gives the visitor their own eyes back.
+    if (i.walk || i.turn || i.dragWalk || i.dragTurn) {
+      drama.steered = performance.now();
+      if (drama.watching) onSteer();
+    }
     // Speed eases up and down, so starts and stops are never instant.
     const wanted = i.walk * (i.run ? SPRINT_SPEED : RUN_SPEED);
     const rate = Math.abs(wanted) > Math.abs(velocity.current) ? ACCELERATION : DECELERATION;
@@ -179,23 +254,51 @@ function Explorer({
     if (wanted === 0 && Math.abs(velocity.current) < 0.05) velocity.current = 0;
     spin.current += (i.turn * TURN_SPEED - spin.current) * (1 - Math.exp(-dt * TURN_EASE));
     if (i.turn === 0 && Math.abs(spin.current) < 0.02) spin.current = 0;
-    const forward = velocity.current * dt + i.dragWalk;
-    const turn = spin.current * dt + i.dragTurn;
+    let forward = velocity.current * dt + i.dragWalk;
+    let turn = spin.current * dt + i.dragTurn;
+    const before = walker.current;
+    // Cars are solid too, but never hold anyone who is already touching one.
+    const cars = carsNow.filter((c) => Math.hypot(c.x - before.x, c.z - before.z) < 8);
+    const inTheWay = canStand(before.x, before.z, cars) ? [...solids, ...cars] : solids;
+    if (bike.on) {
+      const pull = { walk: i.walk, turn: i.turn, turned: i.dragTurn, swiped: i.dragWalk };
+      walker.current = bike.pedal(before, pull, dt, inTheWay);
+      velocity.current = 0;
+      forward = bike.speed * dt;
+      turn = before.heading - walker.current.heading;
+    } else walker.current = move(before, forward, turn, inTheWay);
     i.dragWalk = 0;
     i.dragTurn = 0;
-    const before = walker.current;
-    walker.current = move(before, forward, turn, solids);
+    // Whoever talks is looked at, or the place they show, until the visitor moves again.
+    const said = busy.current || drama.watching ? null : company.focus();
+    const steers = Boolean(i.walk || i.turn) || forward !== 0 || turn !== 0;
+    if (!said || bike.on) talkView.current = "none";
+    else if (talkView.current === "none") talkView.current = "wait";
+    else if (talkView.current === "wait") talkView.current = steers ? "wait" : "turn";
+    else if (steers) talkView.current = "free";
+    if (said && talkView.current === "turn") {
+      const { x, z, heading } = walker.current;
+      const to = Math.atan2(said.x - x, said.z - z);
+      walker.current = { x, z, heading: turned(heading, to, still ? 1 : 1 - Math.exp(-dt * 5)) };
+      if (Math.abs(Math.sin(to - walker.current.heading)) < 0.02) talkView.current = "held";
+      i.pitch = 0;
+    }
     const w = walker.current;
     here.current = w;
     const moved = Math.hypot(w.x - before.x, w.z - before.z);
+    // A little further to leave than to arrive, so the card never flickers.
+    const close = Math.hypot(w.x - MEMORIAL.x, w.z - MEMORIAL.z) < (atMemorial.current ? 8 : 6.8);
+    if (close !== atMemorial.current) onNear((atMemorial.current = close));
 
     // Walking in through open gates enters the hall; the way back leads out onto its steps.
     if (forward > 0 && !entered.current) {
       const hall = lots.find((l) => l.href && inDoorway(l, w.x, w.z));
-      if (hall) {
+      // The bandstand has no inside: Margot speaks to whoever walks in there.
+      if (hall && !(hall.kind === "bandstand" && company.receive())) {
         entered.current = true;
-        const [x, z] = fromLocal(hall, 0, VENUE.d / 2 + 8);
-        returnTo = { x, z, heading: hall.rotY };
+        // The bicycle waits beside the steps.
+        const [bx, bz] = fromLocal(hall, 1.5, VENUE.d / 2 + 8.6);
+        bike.goIn({ x: bx, z: bz, heading: hall.rotY + 0.9 });
         onEnter(hall);
       }
     }
@@ -204,19 +307,69 @@ function Explorer({
     visitor.x = w.x;
     visitor.z = w.z;
     visitor.ground = ground;
-    visitor.heading = w.heading;
-    const dir = Math.sign(forward) || 1;
+    // Walking back, she turns round to face the camera and walks toward it, so her face
+    // shows; walking on, she turns away again. Standing, she stays as she was.
+    const faces = talkView.current === "turn" || forward > 0;
+    const wantBack = forward < 0 ? Math.PI : faces ? 0 : turnedBack.current;
+    turnedBack.current += (wantBack - turnedBack.current) * (1 - Math.exp(-dt * 9));
+    if (Math.abs(wantBack - turnedBack.current) < 0.002) turnedBack.current = wantBack;
+    visitor.heading = w.heading + turnedBack.current;
     visitor.state = animator.current.update({
       dt,
-      speed: dt > 0 ? (dir * moved) / dt : 0,
+      speed: dt > 0 && !bike.on ? moved / dt : 0,
       turning: Math.abs(turn) > 1e-4 ? Math.sign(turn) : 0,
       nearHall: lots.some((l) => Math.hypot(l.x - w.x, l.z - w.z) < 32),
-      stepDown: ground < lastGround.current - 0.04,
+      stepDown: !bike.on && ground < lastGround.current - 0.04,
     });
     lastGround.current = ground;
+    bike.show(w, dt);
+    sounds.current?.follow(w, dt, visitor.state, bike.moving);
+
+    if (streets.current?.solids !== solids) streets.current = new Streets(solids);
+    company.step(dt, {
+      t: drama.t,
+      x: w.x,
+      z: w.z,
+      heading: w.heading,
+      speed: dt > 0 ? moved / dt : 0,
+      riding: bike.on,
+      look: getLook(),
+      still,
+      busy: busy.current || drama.watching,
+      streets: streets.current,
+      cars: carsNow,
+      fallen: drama.p !== null && memorialAt(drama.p, drama.t).broken !== undefined,
+      scare,
+    });
 
     // The camera eases toward its place behind them, so turns feel soft.
-    const target = follow(w, solids);
+    // On the bicycle it stays further back and sees a little wider, the faster the more.
+    const pace = bike.on ? bike.speed / TOP_SPEED : 0;
+    const closeUp = talkView.current === "turn" || talkView.current === "held";
+    if (!closeUp || !said) talkShot.current = null;
+    else if (talkShot.current?.of !== `${said.x.toFixed(0)},${said.z.toFixed(0)}`) {
+      // The words cover the foot of the picture: what is looked at goes to the middle of the rest.
+      const frame = gl.domElement.closest<HTMLElement>(".frame");
+      const words = frame?.querySelector<HTMLElement>(".talk")?.offsetHeight ?? 0;
+      const covered = Math.min(0.5, words / Math.max(1, frame?.clientHeight ?? 1));
+      const half = Math.tan((fovFor(size.width / size.height) * Math.PI) / 360);
+      talkShot.current = {
+        of: `${said.x.toFixed(0)},${said.z.toFixed(0)}`,
+        ...shotOf(w, said.by, said, scenery.sight(), {
+          down: Math.atan(covered * half),
+          wide: (half * size.width) / size.height,
+        }),
+      };
+    }
+    const target =
+      talkShot.current ?? tilt(follow(w, solids, bike.on ? 0.8 + 1.4 * pace : 0), i.pitch);
+    if (camera instanceof PerspectiveCamera) {
+      const fov = fovFor(camera.aspect) + 9 * pace * pace;
+      if (Math.abs(fov - camera.fov) > 0.02) {
+        camera.fov += (fov - camera.fov) * (1 - Math.exp(-dt * 4));
+        camera.updateProjectionMatrix();
+      }
+    }
     const eye = new Vector3(...target.eye);
     const look = new Vector3(...target.look);
     if (!view.current) view.current = { eye, look };
@@ -234,27 +387,117 @@ function Explorer({
       );
       camera.lookAt(ox, oy, oz);
     }
+    if (drama.p && drama.watching) {
+      // The film of the evening, cut from shot to shot; the visitor stays where they were.
+      const shot = viewAt(drama.shots, drama.t);
+      camera.position.set(...shot.eye);
+      camera.lookAt(...shot.look);
+      if (camera instanceof PerspectiveCamera && camera.fov !== shot.fov) {
+        camera.fov = shot.fov;
+        camera.updateProjectionMatrix();
+      }
+      filmed.current = true;
+    } else if (filmed.current && camera instanceof PerspectiveCamera) {
+      filmed.current = false;
+      camera.fov = fovFor(camera.aspect);
+      camera.updateProjectionMatrix();
+    }
+    if (drama.p && !still) {
+      // The ground shakes under her heels.
+      const { x, z } = camera.position;
+      const { nod, roll } = tremorAt(drama.p.happenings, drama.t, x, z);
+      camera.rotateX(nod);
+      camera.rotateZ(roll);
+    }
     camera.updateMatrixWorld();
-    const settling = view.current.eye.distanceTo(eye) > 0.01;
+    const settling =
+      view.current.eye.distanceTo(eye) > 0.01 || view.current.look.distanceTo(look) > 0.01;
 
     // Signs: only when the view has changed enough to show.
     const e = camera.position;
-    const key = `${e.x.toFixed(2)},${e.y.toFixed(2)},${e.z.toFixed(2)},${view.current.look.x.toFixed(2)},${view.current.look.z.toFixed(2)}`;
+    const key = `${e.x.toFixed(2)},${e.y.toFixed(2)},${e.z.toFixed(2)},${view.current.look.x.toFixed(2)},${view.current.look.y.toFixed(2)},${view.current.look.z.toFixed(2)}`;
     if (key !== last.current) {
       last.current = key;
       placeSigns(camera, lots, solids, signs.current, size, sizes);
     }
     pointTheWays(w, lots, ways.current);
     const picked = ways.current.picked;
-    const spot = `${w.x.toFixed(1)},${w.z.toFixed(1)},${w.heading.toFixed(3)},${picked ?? ""}`;
+    const friends = company.friends.filter((f) => f.x !== f.home.x || f.z !== f.home.z);
+    const spot = `${w.x.toFixed(1)},${w.z.toFixed(1)},${w.heading.toFixed(3)},${picked ?? ""},${friends.map((f) => `${f.x.toFixed(0)},${f.z.toFixed(0)}`).join()}`;
     const ctx = map.current?.getContext("2d");
     if (ctx && spot !== mapDrawn.current) {
       mapDrawn.current = spot;
-      drawMap(ctx, cornerView(w), w, lots, others, picked);
+      drawMap(ctx, cornerView(w), w, lots, others, picked, friends);
     }
-    if (forward !== 0 || turn !== 0 || settling || moved > 0) invalidate();
+    const turning = turnedBack.current !== wantBack || (visitor.mounted > 0 && visitor.mounted < 1);
+    if (forward !== 0 || turn !== 0 || settling || moved > 0 || turning) invalidate();
   });
   return null;
+}
+
+/** Everything heard in the street: its own sounds, and the nearest hall's music. */
+class Sounds {
+  readonly #street: Street;
+  readonly #doors = new Doors();
+  readonly #tape = unlock().tape;
+  readonly #commotion = new Commotion(unlock());
+  readonly #metal = new Metal(unlock());
+  readonly #halls: { at: readonly [number, number]; key: string; score: Door["score"] }[];
+
+  constructor(lots: readonly Lot[], city: City, scoreOf: ScoreOf) {
+    this.#street = new Street(unlock(), {
+      canal: CANAL,
+      rain: lots.filter((l) => l.weather === "rain"),
+      musicians,
+    });
+    const { login } = waysOf(city);
+    const repos = city.halls.flatMap((h) => h.repos);
+    this.#halls = lots.flatMap((lot) => {
+      const repo =
+        lot.kind === "hall" ? repos.find((r) => `${r.owner}/${r.name}` === lot.key) : undefined;
+      if (!repo) return [];
+      return [{ at: gatesOf(lot), key: concertKey(login, repo), score: () => scoreOf(repo) }];
+    });
+  }
+
+  follow(w: Walker, dt: number, { phase, gait }: VisitorState, ride: Cyclist["moving"]) {
+    const { p, t, settled, paused, storm, watching, shots, soles } = drama;
+    // Watching the film, the visitor hears it from where it is filmed.
+    const film = p && watching ? viewAt(shots, t) : null;
+    const [ex, ez] = film ? [film.eye[0], film.eye[2]] : [w.x, w.z];
+    const ears = film
+      ? { x: ex, z: ez, heading: Math.atan2(film.look[0] - ex, film.look[2] - ez) }
+      : w;
+    // Her band and the city's own music are never heard together (sound/tape.ts).
+    this.#tape.follow(tunesAt(p, { t, settled, warp: storm.warp }));
+    this.#commotion.follow(ears, p, t, storm.flash);
+    // The band is wherever she is.
+    const [left, right] = soles;
+    const at = left && right ? ([(left[0] + right[0]) / 2, (left[2] + right[2]) / 2] as const) : p?.hall.at; // prettier-ignore
+    this.#metal.follow(ears, p, { t, runs: !paused && settled < 3, at: at ?? [0, 0] });
+    this.#street.storm = storm.storm;
+    this.#street.shower = season.shower.value;
+    let door: Door | null = null;
+    for (const { at, key, score } of this.#halls) {
+      const metres = Math.hypot(at[0] - w.x, at[1] - w.z);
+      if (!door || metres < door.metres) door = { key, metres, score };
+    }
+    // Once the music has died the halls stop playing, and begin again when it is over.
+    const music = this.#doors.follow(this.#tape.silent ? null : door, dt);
+    this.#street.follow(ears, dt, phase, gait, music, ride);
+  }
+
+  bell() {
+    this.#street.bell();
+  }
+
+  close() {
+    this.#street.close();
+    this.#commotion.close();
+    this.#metal.close();
+    this.#doors.close();
+    this.#tape.reset();
+  }
 }
 
 /** A hall's CI, in words, for the city plan. */
@@ -314,6 +557,16 @@ function pointTheWays(w: Walker, lots: Lot[], ways: Ways) {
     if (arrow && arrow.textContent !== a) arrow.textContent = a;
     if (way && way.textContent !== words) way.textContent = words;
   });
+}
+
+/** Each city's friends, as long as the page is open. */
+const companies = new WeakMap<City, Company>();
+function companyOf(city: City, forgetful: boolean): Company {
+  const known = companies.get(city);
+  if (known) return known;
+  const made = forgetful ? new Company(city) : new Company(city, load());
+  companies.set(city, made);
+  return made;
 }
 
 /** Where the visitor stands on coming back to the city: outside the hall they entered. */
@@ -410,69 +663,18 @@ function placeSigns(
   });
 }
 
-/**
- * Frames per second and the slowest frame, for the frame-rate check (?perf). Also offers
- * cityBench(n) on the window: n frames rendered back to back, each waited on until the GPU
- * has finished, so the timing holds even where the browser throttles a hidden page.
- */
-function PerfProbe({ out }: { out: RefObject<HTMLOutputElement | null> }) {
-  const { gl, advance } = useThree();
-  useEffect(() => {
-    const ctx = gl.getContext();
-    const pixel = new Uint8Array(4);
-    const bench = (n = 120) => {
-      const times: number[] = [];
-      // Count draw calls over a whole frame: the scene pass and the pixel pass together.
-      gl.info.autoReset = false;
-      for (let i = 0; i < n; i++) {
-        gl.info.reset();
-        const t = performance.now();
-        advance(t);
-        ctx.readPixels(0, 0, 1, 1, ctx.RGBA, ctx.UNSIGNED_BYTE, pixel);
-        times.push(performance.now() - t);
-      }
-      gl.info.autoReset = true;
-      times.sort((a, b) => a - b);
-      const at = (q: number) => Number((times[Math.floor(q * (n - 1))] ?? 0).toFixed(2));
-      const info = gl.info.render;
-      return {
-        frames: n,
-        medianMs: at(0.5),
-        p95Ms: at(0.95),
-        drawCalls: info.calls,
-        triangles: info.triangles,
-      };
-    };
-    Object.assign(window, { cityBench: bench });
-    return () => {
-      Reflect.deleteProperty(window, "cityBench");
-    };
-  }, [gl, advance]);
-  const stats = useRef({ frames: 0, since: performance.now(), worst: 0, last: performance.now() });
-  useFrame(() => {
-    const now = performance.now();
-    const s = stats.current;
-    s.frames++;
-    s.worst = Math.max(s.worst, now - s.last);
-    s.last = now;
-    if (now - s.since >= 1000 && out.current) {
-      out.current.textContent = `${String(Math.round((s.frames * 1000) / (now - s.since)))} fps, slowest frame ${s.worst.toFixed(1)} ms`;
-      Object.assign(s, { frames: 0, since: now, worst: 0 });
-    }
-  });
-  return null;
-}
-
-function hasWebgl2(): boolean {
-  try {
-    return document.createElement("canvas").getContext("webgl2") !== null;
-  } catch {
-    return false;
-  }
-}
-
-export default function CityView({ city }: { city: City }) {
+export default function CityView({
+  city,
+  scoreOf,
+  asOf,
+}: {
+  city: City;
+  scoreOf: ScoreOf;
+  /** When the city's data was measured. */
+  asOf: string;
+}) {
   const lots = useMemo(() => plazaLayout(city), [city]);
+  const { login, list } = waysOf(city);
   // With ?perf, cityGo(i) goes straight to the i-th hall's gates, for checking each one.
   useEffect(() => {
     if (!new URLSearchParams(location.search).has("perf")) return;
@@ -480,7 +682,13 @@ export default function CityView({ city }: { city: City }) {
     Object.assign(window, {
       cityGo: (i: number) => (go.current = lots[i] ?? null),
       cityAt: (x: number, z: number, heading: number) => (go.current = { x, z, heading }),
+      // And cityPitch(p) looks up (positive) or down, as dragging the mouse does.
+      cityPitch: (p: number) => (input.current.pitch = p),
       cityPosts: () => fingerPosts(lots).map((p) => [p.x, p.z]),
+      // And cityMixer() gives the audio nodes, once sound has started, to measure them.
+      cityMixer: started,
+      // And cityDrama is La Diva's evening: set its `t` and `paused` to look at one moment.
+      cityDrama: drama,
       cityWhere: () => ({
         x: visitor.x,
         z: visitor.z,
@@ -499,27 +707,44 @@ export default function CityView({ city }: { city: City }) {
     return () => {
       Reflect.deleteProperty(window, "cityGo");
       Reflect.deleteProperty(window, "cityAt");
+      Reflect.deleteProperty(window, "cityPitch");
       Reflect.deleteProperty(window, "cityPosts");
       Reflect.deleteProperty(window, "cityOrbit");
       Reflect.deleteProperty(window, "cityWhere");
+      Reflect.deleteProperty(window, "cityMixer");
+      Reflect.deleteProperty(window, "cityDrama");
     };
   }, [lots]);
+  // Browsers let sound start at a key or a click: the street is silent until the first one.
+  const sounds = useRef<Sounds | null>(null);
+  const scores = useRef(scoreOf);
+  useEffect(() => {
+    const start = () => (sounds.current ??= new Sounds(lots, city, scores.current));
+    const off = started() ? undefined : onFirstTouch(start);
+    if (!off) start();
+    return () => {
+      off?.();
+      sounds.current?.close();
+      sounds.current = null;
+    };
+  }, [lots, city]);
   const stage = useRef<HTMLDivElement>(null);
   const perfOut = useRef<HTMLOutputElement>(null);
   const [size, setSize] = useState<Fit | null>(null);
   const signs = useRef<HTMLUListElement>(null);
   const frame = useRef<HTMLDivElement>(null);
-  const input = useRef<Input>({ walk: 0, turn: 0, run: false, dragWalk: 0, dragTurn: 0 });
   const go = useRef<Lot | Walker | null>(null);
   // Entering a hall: the screen fades, then the hall's page opens.
   const [entering, setEntering] = useState<Lot | null>(null);
   const enter = (lot: Lot) => {
     if (!lot.href) return;
     const href = lot.href;
+    company.entered(lot);
+    const [x, z] = fromLocal(lot, 0, VENUE.d / 2 + 8);
+    returnTo = { x, z, heading: lot.rotY };
     setEntering(lot);
     window.setTimeout(() => (location.hash = href), still ? 0 : 450);
   };
-  const [walked, setWalked] = useState(false);
 
   // The halls panel: the nearest halls and the way to each; a click goes to its gates.
   const map = useRef<HTMLCanvasElement>(null);
@@ -559,10 +784,10 @@ export default function CityView({ city }: { city: City }) {
     ways.current.near = near;
   }, [near]);
   const [allHalls, setAllHalls] = useState(false);
-  const [travel, setTravel] = useState<Lot | null>(null);
-  const goTo = (lot: Lot) => {
+  const [travel, setTravel] = useState(false);
+  const goTo = (lot: Lot | Walker) => {
     if (travel) return;
-    setTravel(lot);
+    setTravel(true);
     setWalked(true);
     window.setTimeout(
       () => {
@@ -573,7 +798,7 @@ export default function CityView({ city }: { city: City }) {
       },
       still ? 0 : 220,
     );
-    window.setTimeout(() => setTravel(null), still ? 0 : 600);
+    window.setTimeout(() => setTravel(false), still ? 0 : 600);
   };
   const toggleAll = () => {
     ways.current.all = !ways.current.all;
@@ -581,88 +806,126 @@ export default function CityView({ city }: { city: City }) {
   };
   const hold = (on: boolean) => () => (ways.current.hold = on);
 
-  const openPlanRef = useRef(openPlan);
-  useEffect(() => {
-    openPlanRef.current = openPlan;
-  });
-  // Arrow keys or WASD walk and turn; Shift runs. Keys are taken only while the page itself
-  // or the city has focus, so typing elsewhere and moving between links still work.
-  useEffect(() => {
-    const keys: Record<string, [axis: "walk" | "turn", value: number]> = {
-      ArrowUp: ["walk", 1],
-      KeyW: ["walk", 1],
-      ArrowDown: ["walk", -1],
-      KeyS: ["walk", -1],
-      ArrowLeft: ["turn", -1],
-      KeyA: ["turn", -1],
-      ArrowRight: ["turn", 1],
-      KeyD: ["turn", 1],
-    };
-    const ours = (e: KeyboardEvent) =>
-      !e.metaKey &&
-      !e.ctrlKey &&
-      !e.altKey &&
-      (document.activeElement === document.body || document.activeElement === frame.current);
-    const down = (e: KeyboardEvent) => {
-      input.current.run = e.shiftKey;
-      const inPlan = planBox.current?.contains(document.activeElement) ?? false;
-      if (e.code === "KeyM" && (ours(e) || inPlan)) {
-        e.preventDefault();
-        openPlanRef.current(!inPlan);
-        return;
-      }
-      if (e.code === "Escape" && inPlan) {
-        e.preventDefault();
-        openPlanRef.current(false);
-        return;
-      }
-      const k = keys[e.code];
-      if (!k || !ours(e)) return;
-      e.preventDefault();
-      input.current[k[0]] = k[1];
-      setWalked(true);
-    };
-    const up = (e: KeyboardEvent) => {
-      input.current.run = e.shiftKey;
-      const k = keys[e.code];
-      if (k && input.current[k[0]] === k[1]) input.current[k[0]] = 0;
-    };
-    const stop = () => Object.assign(input.current, { walk: 0, turn: 0 });
-    window.addEventListener("keydown", down);
-    window.addEventListener("keyup", up);
-    window.addEventListener("blur", stop);
-    return () => {
-      window.removeEventListener("keydown", down);
-      window.removeEventListener("keyup", up);
-      window.removeEventListener("blur", stop);
-    };
-  }, []);
-
-  // Dragging with the mouse or a finger: down the screen walks forward, up walks back,
-  // sideways turns to look around.
-  const drag = useRef<{ x: number; y: number } | null>(null);
-  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest("a, button, nav")) return;
-    frame.current?.focus({ preventScroll: true });
-    frame.current?.setPointerCapture(e.pointerId);
-    drag.current = { x: e.clientX, y: e.clientY };
-  };
-  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    const d = drag.current;
-    if (!d) return;
-    input.current.dragTurn += (e.clientX - d.x) * 0.006;
-    input.current.dragWalk += (e.clientY - d.y) * 0.05;
-    drag.current = { x: e.clientX, y: e.clientY };
+  // The bicycle: on it or not. The explorer hops on or off when this changes.
+  const [open, setOpen] = useState(false);
+  const bicycle = useRef(false);
+  const [riding, setRiding] = useState(false);
+  const rideIt = (on: boolean) => {
+    bicycle.current = on;
+    setRiding(on);
     setWalked(true);
+    frame.current?.focus({ preventScroll: true });
   };
-  const onPointerUp = () => {
-    drag.current = null;
-  };
+  const ring = () => sounds.current?.bell();
+  /** A pedal on the screen, for fingers: held down it pushes, let go it rolls. */
+  const held = (walk: 1 | -1) => ({
+    onPointerDown: () => (input.current.walk = walk),
+    onPointerUp: () => (input.current.walk = 0),
+    onPointerLeave: () => (input.current.walk = 0),
+    onPointerCancel: () => (input.current.walk = 0),
+  });
 
+  // M opens and closes the plan, Escape closes it; B gets on and off the bicycle, Space rings.
+  const { input, walked, setWalked, handlers } = useWalkControls(frame, (e, ours) => {
+    const inPlan = planBox.current?.contains(document.activeElement) ?? false;
+    if (e.code === "KeyB" && ours) {
+      if (!e.repeat) rideIt(!bicycle.current);
+      return true;
+    }
+    if (e.code === "Space" && ours && bicycle.current) {
+      if (!e.repeat) ring();
+      return true;
+    }
+    if (e.code === "KeyL" && ours) {
+      if (e.repeat) return true;
+      if (!diva.evening) setListed(!listed);
+      else if (diva.evening.mode !== "stay") diva.skip();
+      return true;
+    }
+    if (e.code === "KeyP" && ours && diva.evening && !still) {
+      if (!e.repeat) diva.pause();
+      return true;
+    }
+    if (e.code === "KeyE" && ours) {
+      if (!e.repeat) company.act();
+      return true;
+    }
+    if (/^Digit[1-3]$/.test(e.code) && ours && company.shown().talk) {
+      if (!e.repeat) company.answer(Number(e.code.slice(5)) - 1);
+      return true;
+    }
+    if (e.code === "Escape" && ours && company.leave()) return true;
+    if (e.code === "KeyV" && ours && diva.evening) {
+      if (!e.repeat) watch(!watching);
+      return true;
+    }
+    if (e.code === "KeyM" && (ours || inPlan)) {
+      openPlan(!inPlan);
+      return true;
+    }
+    if (e.code === "Escape" && inPlan) {
+      openPlan(false);
+      return true;
+    }
+    return false;
+  });
   const [webgl] = useState(hasWebgl2);
   const perf = new URLSearchParams(location.search).has("perf");
   // Reduced motion: a still city, drawn only when something changes (D38).
   const [still] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+  // La Diva (docs/la-diva.md): what the record of failures asks for, and flashbacks to it.
+  const { record } = city.incidents;
+  const tested = useMemo(() => {
+    const repos = city.halls.flatMap((h) => h.repos);
+    return { all: repos.length, tested: repos.filter((r) => r.ci.state !== "no-ci").length };
+  }, [city]);
+  const [replay] = useState(() => new URLSearchParams(location.search).has("replay"));
+  const diva = useEvening({ city, lots, scoreOf, posts: obstacles, still, open, quiet: replay });
+  const [listed, setListed] = useState(false);
+  // What the city remembers of her, and what of it nobody can walk through.
+  const stands = useMemo(
+    () => folklore(diva.past, lots, { columns: THEATRE_COLUMNS, asOf }),
+    [diva.past, lots, asOf],
+  );
+  const inTheWay = useMemo(() => folkSolids(stands), [stands]);
+
+  // The people who show the visitor round (docs/friends.md). They keep their place and what
+  // was said while the visitor is inside a hall.
+  const company = useMemo(() => companyOf(city, replay), [city, replay]);
+  const hooks = useRef({ goTo, enter });
+  useEffect(() => {
+    hooks.current = { goTo, enter };
+  });
+  useEffect(
+    () =>
+      company.attach({
+        goTo: (to) => hooks.current.goTo(to),
+        enter: (lot) => hooks.current.enter(lot),
+        remember: (m) => {
+          if (!replay) save(m);
+        },
+      }),
+    [company, replay],
+  );
+  // With ?perf, cityFriends is all of them, to see where they are and what they say.
+  useEffect(() => {
+    if (!new URLSearchParams(location.search).has("perf")) return;
+    Object.assign(window, { cityFriends: company });
+    return () => void Reflect.deleteProperty(window, "cityFriends");
+  }, [company]);
+  const busy = useRef(false);
+  useEffect(() => {
+    busy.current = plan || entering !== null;
+  }, [plan, entering]);
+  const [nearHer, setNearHer] = useState(false);
+  const [watching, setWatching] = useState(false);
+  const watch = (on: boolean) => {
+    drama.watching = on;
+    setWatching(on);
+    frame.current?.focus({ preventScroll: true });
+  };
+  useEffect(() => setWatching(drama.watching), [diva.evening]);
 
   useEffect(() => {
     const el = stage.current;
@@ -677,26 +940,23 @@ export default function CityView({ city }: { city: City }) {
   return (
     <section className="city" aria-labelledby="city-title">
       <h1 id="city-title" tabIndex={-1} className="sr-only">
-        The plaza
+        {login ? `The city of ${login}` : "The plaza"}
       </h1>
       <div ref={stage} className="stage">
         {!webgl && (
           <p className="city-fallback">
             This browser cannot draw the plaza (WebGL 2 is off or missing).{" "}
-            <a href="#/">See every project as a list.</a>
+            <a href={list}>See every project as a list.</a>
           </p>
         )}
         {webgl && size && (
           <div
             ref={frame}
-            className="frame"
+            className={open ? "frame" : "frame waking"}
             tabIndex={0}
-            aria-label="The city. Walk with the arrow keys or W A S D, or drag: down to walk forward, sideways to look around."
+            aria-label="The city. Walk with the arrow keys or W A S D. Drag to look around: sideways to turn, up to the sky, down to the street."
             style={{ width: size.w * size.scale, height: size.h * size.scale }}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerCancel={onPointerUp}
+            {...handlers}
           >
             <Canvas
               dpr={1 / size.scale}
@@ -716,14 +976,40 @@ export default function CityView({ city }: { city: City }) {
                 map={map}
                 here={here}
                 go={go}
+                sounds={sounds}
+                riding={bicycle}
+                onOpen={() => setOpen(true)}
                 onEnter={enter}
+                onSteer={() => watch(false)}
+                extra={inTheWay}
+                onNear={setNearHer}
+                still={still}
+                company={company}
+                busy={busy}
               />
+              <Friends company={company} />
+              <Bicycle />
+              <Evening still={still} onTick={diva.tick} />
+              <Suspense fallback={null}>
+                <Memorial last={diva.last} />
+                <Folklore stands={stands} />
+              </Suspense>
+              {diva.order && (
+                <Suspense fallback={null}>
+                  <Diva />
+                  <Havoc p={diva.order} />
+                </Suspense>
+              )}
               {perf && <PerfProbe out={perfOut} />}
             </Canvas>
             <ul className="signs" ref={signs}>
               {lots.map((lot) => (
                 <li key={lot.key} className="behind">
-                  {lot.href ? (
+                  {lot.kind === "bandstand" ? (
+                    <button type="button" onClick={() => goTo(lot)}>
+                      {lot.label}
+                    </button>
+                  ) : lot.href ? (
                     <a href={lot.href}>{lot.label}</a>
                   ) : (
                     <span className="frosted">{lot.label}</span>
@@ -876,10 +1162,11 @@ export default function CityView({ city }: { city: City }) {
                     <i className="hall" /> Concert hall: a repo. Walk in through its gates
                   </li>
                   <li>
-                    <i className="conservatoire" /> Conservatoire: my other repos, a room each
+                    <i className="conservatoire" /> Conservatoire: a gallery of every project
                   </li>
                   <li>
-                    <i className="bandstand" /> Bandstand: forks I contributed to
+                    <i className="bandstand" /> Bandstand:{" "}
+                    {login ? "forks of other people's projects" : "forks I contributed to"}
                   </li>
                   <li>
                     <i className="classified" /> Classified: a private repo, gates shut
@@ -897,12 +1184,72 @@ export default function CityView({ city }: { city: City }) {
                 </ul>
               </div>
             )}
+            {!open && (
+              <p className="opening" role="status">
+                The lamps are being lit...
+              </p>
+            )}
             {travel && <p className="travel" aria-hidden="true" />}
             {perf && <output ref={perfOut} className="perf" />}
             {entering && (
               <p className="entering" role="status">
                 Entering {entering.label}
               </p>
+            )}
+            <LookPicker />
+            <p className="sound">
+              <Volume />
+            </p>
+            {!plan && open && (
+              <Playbill
+                stage={diva}
+                record={record}
+                login={city.visitor?.login ?? SITE_OWNER}
+                halls={tested}
+                asOf={asOf}
+                watching={watching}
+                listed={listed}
+                near={nearHer}
+                last={diva.last}
+                onList={setListed}
+                onWatch={watch}
+                onGo={() => {
+                  watch(false);
+                  goTo(BALCONY);
+                }}
+              />
+            )}
+            {!plan && open && !entering && (
+              <TalkBox
+                company={company}
+                onDone={() => frame.current?.focus({ preventScroll: true })}
+              />
+            )}
+            {!plan && (
+              <div className={riding ? "bicycle riding" : "bicycle"}>
+                <button type="button" className="mount" onClick={() => rideIt(!riding)}>
+                  {riding ? "Get off" : "Ride a bike"} <kbd>B</kbd>
+                </button>
+                {riding && (
+                  <>
+                    <button type="button" className="bell" onClick={ring}>
+                      Bell <kbd>Space</kbd>
+                    </button>
+                    <span className="keys" aria-hidden="true">
+                      <kbd>↑</kbd> pedal <kbd>↓</kbd> brake <kbd>←</kbd>
+                      <kbd>→</kbd> steer
+                    </span>
+                    <span className="held">
+                      <button type="button" {...held(-1)}>
+                        Brake
+                      </button>
+                      <button type="button" {...held(1)}>
+                        Pedal
+                      </button>
+                    </span>
+                  </>
+                )}
+              </div>
             )}
             {!walked && !plan && (
               <p className="walk-hint" aria-hidden="true">
@@ -912,16 +1259,22 @@ export default function CityView({ city }: { city: City }) {
                   <kbd>S</kbd>
                   <kbd>D</kbd> or arrows to walk
                 </span>
-                <span>drag to look and move</span>
+                <span>drag to look around and up</span>
               </p>
             )}
           </div>
         )}
       </div>
+      {replay && open && (
+        <Suspense fallback={null}>
+          <Replay stage={diva} record={record} lots={lots} onGo={goTo} />
+        </Suspense>
+      )}
       <p className="city-note">
-        Each concert hall is one of my repos, its name over the doors; the weather over its roof is
-        its CI. Walk in through the gates to open the project.{" "}
-        <a href="#/">See every project as a list.</a>
+        Each concert hall is one of {login ? `${login}'s` : "my"} repos, its name over the doors;
+        the weather over its roof is its CI. The snow of winter and the showers of spring come with
+        the real calendar. Walk in through the gates to open the project.{" "}
+        <a href={list}>See every project as a list.</a>
       </p>
     </section>
   );

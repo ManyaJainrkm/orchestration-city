@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  BRIDGES,
+  canalFrame,
+  canalPoint,
   cityBlocks,
   fromLocal,
   inDoorway,
@@ -7,7 +10,7 @@ import {
   VENUE,
   type Lot,
 } from "../src/city/layout.ts";
-import { canStand, follow, groundAt, move, START } from "../src/city/walk.ts";
+import { canStand, dry, follow, groundAt, move, PITCH, START, tilt } from "../src/city/walk.ts";
 
 const lots: Lot[] = repoPlots(11).map((p, i) => ({
   ...p,
@@ -50,6 +53,20 @@ describe("walking the city", () => {
     expect(canStand(START.x, START.z, solids)).toBe(true);
   });
 
+  it("knows water from the quays and the bridges", () => {
+    for (const { segment, t } of BRIDGES) {
+      const [x, z] = canalPoint(segment, t);
+      const { along } = canalFrame(segment);
+      expect(dry(x, z)).toBe(true);
+      expect(dry(x + along[0] * 5, z + along[1] * 5)).toBe(false);
+    }
+    // Wherever the visitor can stand is dry.
+    for (const at of reachable()) {
+      const [x = 0, z = 0] = at.split(",").map(Number);
+      expect(dry(x, z), at).toBe(true);
+    }
+  });
+
   it("reaches the doors of every repo hall on foot, from the start", () => {
     const seen = reachable();
     for (const lot of lots) {
@@ -90,5 +107,32 @@ describe("walking the city", () => {
       (START.x - eye[0]) * Math.sin(START.heading) + (START.z - eye[2]) * Math.cos(START.heading);
     expect(back).toBeGreaterThan(1);
     expect(Math.hypot(look[0] - START.x, look[2] - START.z)).toBeGreaterThan(5);
+  });
+});
+
+describe("looking up and down", () => {
+  const view = follow(START, []);
+  const angle = (v: { eye: number[]; look: number[] }) => {
+    const [ex = 0, ey = 0, ez = 0] = v.eye;
+    const [lx = 0, ly = 0, lz = 0] = v.look;
+    return Math.atan2(ly - ey, Math.hypot(lx - ex, lz - ez));
+  };
+
+  it("tilts the view about the eye, keeping its heading and reach", () => {
+    const up = tilt(view, 0.5);
+    expect(up.eye).toEqual(view.eye);
+    expect(angle(up) - angle(view)).toBeCloseTo(0.5, 6);
+    const reach = (v: typeof view) =>
+      Math.hypot(v.look[0] - v.eye[0], v.look[1] - v.eye[1], v.look[2] - v.eye[2]);
+    expect(reach(up)).toBeCloseTo(reach(view), 6);
+    const heading = (v: typeof view) => Math.atan2(v.look[0] - v.eye[0], v.look[2] - v.eye[2]);
+    expect(heading(up)).toBeCloseTo(heading(view), 6);
+    expect(tilt(view, 0)).toBe(view);
+  });
+
+  it("reaches high into the sky at full tilt, and down to the street", () => {
+    expect(angle(tilt(view, PITCH.up))).toBeGreaterThan(0.75);
+    expect(angle(tilt(view, PITCH.up))).toBeLessThan(Math.PI / 2);
+    expect(angle(tilt(view, PITCH.down))).toBeLessThan(-0.4);
   });
 });

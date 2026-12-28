@@ -12,7 +12,7 @@
  * Text never lives in the scene; CityView puts the signs in the DOM.
  */
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   BoxGeometry,
   BufferGeometry,
@@ -20,13 +20,11 @@ import {
   CylinderGeometry,
   DataTexture,
   DoubleSide,
+  DynamicDrawUsage,
   Euler,
   Float32BufferAttribute,
-  IcosahedronGeometry,
   InstancedBufferAttribute,
-  type InstancedMesh,
   type Material,
-  Matrix4,
   MeshBasicMaterial,
   MeshLambertMaterial,
   NearestFilter,
@@ -35,7 +33,6 @@ import {
   RGBAFormat,
   RingGeometry,
   ShaderMaterial,
-  SphereGeometry,
   SRGBColorSpace,
   Vector3,
 } from "three";
@@ -73,128 +70,87 @@ import {
 } from "./layout.ts";
 import {
   animate,
+  CAR_FRAGMENT,
+  CAR_VERTEX,
   clock,
   PARTICLE_FRAGMENT,
   PETAL_VERTEX,
+  SPRAY_FRAGMENT,
   SPRAY_VERTEX,
-  TRAVELLER_FRAGMENT,
-  TRAVELLER_VERTEX,
-  FOLIAGE_FRAGMENT,
-  FOLIAGE_VERTEX,
 } from "./motion.ts";
-import { Crowd, type Scene, shadowMaterial, type Stroll } from "./Crowd.tsx";
-import { PASSERS_BY, sceneName } from "./cast.ts";
+import { Crowd, type Scene, shadowMaterial, type Stroll, visitor } from "./Crowd.tsx";
+import { Falling } from "./Falling.tsx";
+import { wintry } from "./snow.ts";
+import { evenPace, gapBetween, LANES, onLane, seenFrom } from "./lanes.ts";
+import { type Car, driveOn } from "./ride.ts";
+import type { Musician } from "../sound/street.ts";
+import { CAST, cast, distinctNeighbours, PASSERS_BY, sceneName } from "./cast.ts";
 import type { Activity } from "./characters.ts";
 import { canStand } from "./walk.ts";
 import { boardSize, directoryBoard, nameBoard } from "./lettering.ts";
+import {
+  type V3,
+  type XZ,
+  type Route,
+  BOX,
+  CYL,
+  ROOF,
+  DOME,
+  BLOB,
+  CLUMP,
+  CLUSTERS,
+  BUSHES,
+  BALL_GLOW,
+  LIMB,
+  DROP,
+  PETAL,
+  DISC,
+  OCTA,
+  SKIRT,
+  SPIRE,
+  ARCH,
+  TAPER,
+  alpha,
+  lit,
+  leaves,
+  glow,
+  foliage,
+  type Swatch,
+  hex,
+  Batch,
+  Instances,
+  boardTexture,
+  Clock,
+  things,
+} from "./kit.tsx";
+import {
+  archedWindow,
+  casement,
+  balustrade,
+  clefBanner,
+  CLOTHS,
+  column as flutedColumn,
+  cornice,
+  dome,
+  doorway,
+  F,
+  flowerBox,
+  lyre,
+  medallion,
+  pediment,
+  pierced,
+  poster,
+  type Stone,
+  STONES,
+  STREET,
+  topiary,
+  vase,
+} from "./facade.ts";
 import { type FingerPost, fingerPosts } from "./wayfinding.ts";
-import { PALETTE, type PaletteName, type SWATCHES } from "./palette.ts";
+import { PALETTE, type PaletteName } from "./palette.ts";
+import { drama } from "./diva/drama.ts";
+import { scenery, Sight } from "./sight.ts";
 
-type V3 = [number, number, number];
-type XZ = readonly [number, number];
-
-/** A straight route and how it is travelled: metres a second, start fraction, colour. */
-interface Route {
-  from: XZ;
-  to: XZ;
-  speed: number;
-  start: number;
-  colour: number;
-}
-
-// Shared geometry: one of each, scaled per part.
-const BOX = new BoxGeometry(1, 1, 1);
-const CYL = new CylinderGeometry(0.5, 0.5, 1, 12);
-/** A mansard roof: a square frustum with its sides along the axes, 1 by 1 at the base. */
-const ROOF = new CylinderGeometry(0.5, Math.SQRT1_2, 1, 4, 1).rotateY(Math.PI / 4);
-const DOME = new SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
-const BLOB = new IcosahedronGeometry(1, 0);
-/** A triangular pediment: base on y = 0, apex up, depth along z. */
-const PEDIMENT = new CylinderGeometry(1, 1, 1, 3).rotateX(-Math.PI / 2).translate(0, 0.5, 0);
-
-/** A rounder clump of leaves: many small facets read as foliage once pixelated. */
-const CLUMP = new IcosahedronGeometry(1, 1);
-/**
- * Lumpy clusters of leaves for the tree crowns: rounded, with their surface pushed in and
- * out, so no two clusters read as the same ball. Three shapes, picked per cluster.
- */
-const CLUSTERS = [1, 2, 3].map((seed) => {
-  const g = new IcosahedronGeometry(1, 1);
-  const p = g.getAttribute("position");
-  for (let i = 0; i < p.count; i++) {
-    const v = new Vector3(p.getX(i), p.getY(i), p.getZ(i));
-    const k = 0.82 + 0.3 * Math.abs(Math.sin(v.x * 3.1 * seed + v.y * 2.3 + v.z * 1.7 * seed));
-    v.multiplyScalar(k);
-    p.setXYZ(i, v.x, v.y * 0.85, v.z);
-  }
-  g.computeVertexNormals();
-  return g;
-});
-/** A small round glass shade. */
-const BALL_GLOW = new SphereGeometry(0.5, 8, 6);
-/** A limb: a six-sided piece, narrower at its top end. */
-const LIMB = new CylinderGeometry(0.36, 0.5, 1, 6);
-/** A fountain drop and a blossom petal, both tiny. */
-const DROP = new BoxGeometry(0.16, 0.16, 0.16);
-const PETAL = new BoxGeometry(0.22, 0.02, 0.16);
-/** A flat round disc facing +z: the top of an arched window or door. */
-const DISC = new CylinderGeometry(0.5, 0.5, 1, 10).rotateX(Math.PI / 2);
-// Eight-sided pieces for the bandstand, a flat side to the front.
-const OCTA = new CylinderGeometry(0.5, 0.5, 1, 8).rotateY(Math.PI / 8);
-const SKIRT = new CylinderGeometry(0.3, 0.5, 1, 8).rotateY(Math.PI / 8);
-const SPIRE = new CylinderGeometry(0.02, 0.5, 1, 8).rotateY(Math.PI / 8);
-/** Half a tube, for the arch under the bridge. */
-const ARCH = new CylinderGeometry(1, 1, 1, 10, 1, true, 0, Math.PI);
-
-// The alpha channel tells PixelPass what blooms: lit surfaces write zero, glowing ones their
-// bloom strength. With NoBlending, three writes the material's opacity as alpha (an opaque
-// material would write one) and draws it exactly as an opaque one otherwise.
-const alpha = (bloom: number) => ({ blending: NoBlending, opacity: bloom });
-// Lit surfaces take the sunset light; glowing ones ignore it.
-const lit = (c: PaletteName) =>
-  new MeshLambertMaterial({ color: PALETTE[c], flatShading: true, ...alpha(0) });
-// Lamplight and the low sun reach under the crowns, so their shade stays warm, not black.
-const leaves = (c: PaletteName) =>
-  new MeshLambertMaterial({
-    color: PALETTE[c],
-    emissive: PALETTE[c],
-    emissiveIntensity: 0.22,
-    ...alpha(0),
-  });
-// Glowing surfaces shine through the haze, so fog leaves them alone.
-const glow = (c: PaletteName, bloom = 0) =>
-  new MeshBasicMaterial({ color: PALETTE[c], fog: false, ...alpha(bloom) });
-/** A crown's material: five palette bands, a warm rim toward the sunset, and an accent. */
-const foliage = (ramp: readonly string[], rim: string, accent: string, rate: number) =>
-  new ShaderMaterial({
-    vertexShader: FOLIAGE_VERTEX,
-    fragmentShader: FOLIAGE_FRAGMENT,
-    blending: NoBlending,
-    uniforms: {
-      uTime: clock,
-      uRamp: { value: ramp.map((c) => new Color(c)) },
-      uRim: { value: new Color(rim) },
-      uAccent: { value: new Color(accent) },
-      uAccentRate: { value: rate },
-      uKey: { value: new Vector3(-30, 40, 60).normalize() },
-      uSun: { value: new Vector3(-0.2, 0.16, -0.97).normalize() },
-    },
-  });
-/** Materials for any palette colour, made once each: lit, and glowing with a bloom. */
-type Swatch = (typeof SWATCHES)[number];
-const litCache = new Map<string, Material>();
-const hex = (c: Swatch, bloom?: number): Material => {
-  const key = `${c}:${String(bloom ?? "lit")}`;
-  let m = litCache.get(key);
-  if (!m) {
-    m =
-      bloom === undefined
-        ? new MeshLambertMaterial({ color: c, flatShading: true, ...alpha(0) })
-        : new MeshBasicMaterial({ color: c, fog: false, ...alpha(bloom) });
-    litCache.set(key, m);
-  }
-  return m;
-};
 const M = {
   shadow: shadowMaterial,
   // Cherry blossom: plum shade through rose and pink to pale blush, peach where the sun is.
@@ -211,16 +167,25 @@ const M = {
     "#f7cd83",
     0.05,
   ),
+  // Garden bushes: rounder and finer-leaved than the trees, green to their edges.
+  bush: foliage(
+    ["#34502e", "#34502e", "#5a7a3a", "#5a7a3a", "#8aa84a"],
+    "#8aa84a",
+    "#f7cd83",
+    0.02,
+    0.075,
+  ),
   cherryBark: lit("dark"),
-  ground: animate(lit("cobble"), "cobbles"),
-  square: animate(lit("square"), "cobbles"),
-  paving: animate(lit("paving"), "cobbles"),
+  ground: animate(lit("cobble"), "tiles"),
+  square: animate(lit("square"), "rings"),
+  paving: animate(lit("paving"), "tiles"),
   stone: lit("stone"),
   cream: lit("cream"),
   sand: lit("sand"),
   pot: lit("pot"),
   bronze: lit("bronze"),
   blossom: lit("blossom"),
+  bloomRose: new MeshLambertMaterial({ color: "#ee628e", flatShading: true, ...alpha(0) }),
   // The hall's stone catches more light than its neighbours.
   hallWall: new MeshLambertMaterial({
     color: PALETTE.cream,
@@ -255,16 +220,27 @@ const M = {
   sun: glow("sun", 0.6),
   water: animate(glow("water"), "ripple"),
   waterLight: glow("waterLight"),
+  // The fountain's pools: the one strong mirror in the square.
+  pond: animate(glow("waterLight"), "fountain"),
   gold: glow("gold", 0.8),
   rib: glow("gold", 0.3),
   hallWindow: glow("sun", 0.9),
-  // Lamp light on the cobbles, and its broken reflection on the canal.
+  // Lamp light on the paving, and its broken reflection on the canal.
   pool: new MeshBasicMaterial({ color: PALETTE.stone, ...alpha(0) }),
   reflection: animate(glow("sun", 0.5), "shimmer"),
   // The flowers on the barge move in the wind.
   blossomTree: animate(leaves("blossom"), "sway"),
   // The far landmark, as in the references.
-  tower: lit("farDark"),
+  // The far tower's iron: deep blue, kept out of the fog so its openwork reads against the
+  // sky as in the reference; the pixel pass hazes it by distance like the rest.
+  tower: animate(
+    new MeshLambertMaterial({ color: "#18275d", flatShading: true, fog: false, ...alpha(0) }),
+    "lattice",
+  ),
+  towerBase: animate(
+    new MeshLambertMaterial({ color: "#18275d", flatShading: true, fog: false, ...alpha(0) }),
+    "arch",
+  ),
   // Streets: asphalt, kerbs and painted lines; bark; Paris's dark green street furniture.
   road: lit("slate"),
   kerb: lit("skylight"),
@@ -275,122 +251,22 @@ const M = {
   hull: lit("dark"),
 };
 
-/** Collects part transforms, grouped by shape and material. */
-class Batch {
-  readonly parts = new Map<BufferGeometry, Map<Material, Matrix4[]>>();
-  /** Where each blossom tree's canopy is, in the world: its petals fall from there. */
-  readonly blossoms: V3[] = [];
-  /** Routes for the people walking and the cars driving: from x, z to x, z, and a trip. */
-  readonly walkers: Route[] = [];
-  readonly cars: Route[] = [];
-  /** Passers-by placed on purpose (the couple, the cyclist), and people doing things in one place. */
-  readonly strolls: Stroll[] = [];
-  readonly scenes: Scene[] = [];
-  /** Painted signs over shop fronts: text, colours, where in the world and which way they face. */
-  readonly signs: {
-    text: string;
-    ink: PaletteName;
-    ground: PaletteName;
-    at: V3;
-    rotY: number;
-    scale: number;
-  }[] = [];
-
-  /** A sign at a point in the current local frame, facing local +z. */
-  sign(text: string, ink: PaletteName, ground: PaletteName, at: V3, scale = 1) {
-    const p = new Vector3(...at).applyMatrix4(this.base);
-    const q = new Vector3(0, 0, 1).transformDirection(this.base);
-    this.signs.push({ text, ink, ground, at: [p.x, p.y, p.z], rotY: Math.atan2(q.x, q.z), scale });
-  }
-  private base = new Matrix4();
-
-  /** Someone doing something at a point in the current local frame, facing local `rotY`. */
-  person(who: string, at: V3, rotY: number, offset = 0, activity?: Activity) {
-    const p = new Vector3(...at).applyMatrix4(this.base);
-    const q = new Vector3(Math.sin(rotY), 0, Math.cos(rotY)).transformDirection(this.base);
-    const heading = Math.atan2(q.x, q.z);
-    this.scenes.push({
-      who,
-      at: [p.x, p.y, p.z],
-      heading,
-      offset,
-      ...(activity ? { activity } : {}),
-    });
-    this.posts.push({ x: p.x, z: p.z, rotY: 0, w: 0.6, d: 0.6, h: 1.8 });
-  }
-
-  /**
-   * A long shadow cast away from the low sun (toward +z), from a point in the current local
-   * frame: `width` across and `length` long, in metres.
-   */
-  shadow(at: V3, width: number, length: number) {
-    const p = new Vector3(...at).applyMatrix4(this.base);
-    const saved = this.base;
-    this.base = new Matrix4();
-    this.part(
-      CYL,
-      M.shadow,
-      [p.x + 0.08 * length, 0.03, p.z + length * 0.45],
-      [width, 0.01, length],
-      [0, 0.2, 0],
-    );
-    this.base = saved;
-  }
-
-  /** Records a point given in the current local frame, in world coordinates. */
-  mark(at: V3) {
-    const p = new Vector3(...at).applyMatrix4(this.base);
-    this.blossoms.push([p.x, p.y, p.z]);
-  }
-
-  /** Things a visitor cannot walk through, beyond the buildings: trunks, lamp posts. */
-  readonly posts: Solid[] = [];
-
-  /** Records a post at a point in the current local frame, `width` across and `h` tall. */
-  post(at: V3, width: number, h: number) {
-    const p = new Vector3(...at).applyMatrix4(this.base);
-    this.posts.push({ x: p.x, z: p.z, rotY: 0, w: width, d: width, h });
-  }
-
-  /** Parts added inside `fn` are placed relative to `at` and turned by `rotY`. */
-  within(at: V3, rotY: number, fn: () => void) {
-    const saved = this.base;
-    this.base = saved.clone().multiply(transform(at, [0, rotY, 0], [1, 1, 1]));
-    fn();
-    this.base = saved;
-  }
-
-  part(geo: BufferGeometry, mat: Material, at: V3, size: V3, rot: V3 = [0, 0, 0]) {
-    const byMat = this.parts.get(geo) ?? new Map<Material, Matrix4[]>();
-    this.parts.set(geo, byMat);
-    const list = byMat.get(mat) ?? [];
-    byMat.set(mat, list);
-    list.push(this.base.clone().multiply(transform(at, rot, size)));
-  }
-}
-
-function transform(at: V3, rot: V3, size: V3): Matrix4 {
-  return new Matrix4().compose(
-    new Vector3(...at),
-    new Quaternion().setFromEuler(new Euler(...rot)),
-    new Vector3(...size),
-  );
-}
-
 // ------------------------------------------------------------------ street furniture
 
 /** A street lamp: a fluted iron post on a base, and a glass lantern under a little roof. */
 function lamp(b: Batch, at: V3) {
-  b.within(at, 0, () => {
-    b.part(CYL, M.iron, [0, 0.3, 0], [0.5, 0.6, 0.5]);
-    b.post([0, 0, 0], 0.5, 4.5);
-    b.part(CYL, M.iron, [0, 2.2, 0], [0.2, 3.6, 0.2]);
-    b.part(CYL, M.iron, [0, 3.95, 0], [0.34, 0.15, 0.34]);
-    b.part(TAPER, M.lamp, [0, 4.35, 0], [0.75, 0.65, 0.75], [Math.PI, 0, 0]);
-    b.part(ROOF, M.iron, [0, 4.82, 0], [0.62, 0.3, 0.62]);
-    b.part(CYL, M.iron, [0, 5.08, 0], [0.07, 0.25, 0.07]);
-    b.part(CYL, M.pool, [0, 0.05, 0], [1.9, 0.01, 1.9]);
-  });
+  b.thing("lamp", at, 0.3, 5.2, () =>
+    b.within(at, 0, () => {
+      b.part(CYL, M.iron, [0, 0.3, 0], [0.5, 0.6, 0.5]);
+      b.post([0, 0, 0], 0.5, 4.5);
+      b.part(CYL, M.iron, [0, 2.2, 0], [0.2, 3.6, 0.2]);
+      b.part(CYL, M.iron, [0, 3.95, 0], [0.34, 0.15, 0.34]);
+      b.part(TAPER, M.lamp, [0, 4.35, 0], [0.75, 0.65, 0.75], [Math.PI, 0, 0]);
+      b.part(ROOF, M.iron, [0, 4.82, 0], [0.62, 0.3, 0.62]);
+      b.part(CYL, M.iron, [0, 5.08, 0], [0.07, 0.25, 0.07]);
+      b.part(CYL, M.pool, [0, 0.05, 0], [1.9, 0.01, 1.9]);
+    }),
+  );
 }
 
 /** A piece of wood from one point to another, `thick` across at its foot. */
@@ -508,140 +384,150 @@ function tree(b: Batch, at: V3, s = 1, blossom = false) {
   let k = 0;
   const bark = blossom ? M.cherryBark : M.bark;
   const crown = blossom ? M.blossomCrown : M.leafCrown;
-  b.within(at, r(0) * Math.PI * 2, () => {
-    const tips: V3[] = [];
-    const lean = shape.lean * size;
-    const top: V3 = [lean * shape.trunk, shape.trunk * size, 0];
-    limb(b, bark, [0, 0, 0], top, shape.thick * size);
-    // A flared foot.
-    b.part(LIMB, bark, [0, 0.2, 0], [shape.thick * size * 1.35, 0.4, shape.thick * size * 1.35]);
-    const branch = (from: V3, dir: Vector3, len: number, thick: number, level: number) => {
-      const end: V3 = [from[0] + dir.x * len, from[1] + dir.y * len, from[2] + dir.z * len];
-      limb(b, bark, from, end, thick);
-      if (level === 0) {
-        tips.push(end);
-        return;
-      }
-      if (level === 1) tips.push(end);
-      const n = r(k++) < 0.35 ? 3 : 2;
-      for (let c = 0; c < n; c++) {
-        const az = (c / n) * Math.PI * 2 + r(k++) * 2;
-        const tilt = shape.spread * (0.5 + 0.5 * r(k++));
+  b.thing("tree", at, shape.thick * size, 7 * size, () =>
+    b.within(at, r(0) * Math.PI * 2, () => {
+      const tips: V3[] = [];
+      const lean = shape.lean * size;
+      const top: V3 = [lean * shape.trunk, shape.trunk * size, 0];
+      limb(b, bark, [0, 0, 0], top, shape.thick * size);
+      // A flared foot.
+      b.part(LIMB, bark, [0, 0.2, 0], [shape.thick * size * 1.35, 0.4, shape.thick * size * 1.35]);
+      const branch = (from: V3, dir: Vector3, len: number, thick: number, level: number) => {
+        const end: V3 = [from[0] + dir.x * len, from[1] + dir.y * len, from[2] + dir.z * len];
+        limb(b, bark, from, end, thick);
+        if (level === 0) {
+          tips.push(end);
+          return;
+        }
+        if (level === 1) tips.push(end);
+        const n = r(k++) < 0.35 ? 3 : 2;
+        for (let c = 0; c < n; c++) {
+          const az = (c / n) * Math.PI * 2 + r(k++) * 2;
+          const tilt = shape.spread * (0.5 + 0.5 * r(k++));
+          const d = new Vector3(
+            Math.sin(tilt) * Math.cos(az),
+            Math.cos(tilt),
+            Math.sin(tilt) * Math.sin(az),
+          )
+            .multiplyScalar(0.6)
+            .add(dir.clone().multiplyScalar(0.4))
+            .normalize();
+          branch(end, d, len * (0.6 + 0.2 * r(k++)), Math.max(0.08, thick * 0.6), level - 1);
+        }
+      };
+      const firsts = blossom ? 4 : 3;
+      for (let c = 0; c < firsts; c++) {
+        const az = (c / firsts) * Math.PI * 2 + r(k++);
+        const tilt = shape.spread * (0.7 + 0.3 * r(k++));
         const d = new Vector3(
           Math.sin(tilt) * Math.cos(az),
           Math.cos(tilt),
           Math.sin(tilt) * Math.sin(az),
-        )
-          .multiplyScalar(0.6)
-          .add(dir.clone().multiplyScalar(0.4))
-          .normalize();
-        branch(end, d, len * (0.6 + 0.2 * r(k++)), Math.max(0.08, thick * 0.6), level - 1);
+        );
+        branch(top, d, shape.reach * size, shape.thick * size * 0.65, 2);
       }
-    };
-    const firsts = blossom ? 4 : 3;
-    for (let c = 0; c < firsts; c++) {
-      const az = (c / firsts) * Math.PI * 2 + r(k++);
-      const tilt = shape.spread * (0.7 + 0.3 * r(k++));
-      const d = new Vector3(
-        Math.sin(tilt) * Math.cos(az),
-        Math.cos(tilt),
-        Math.sin(tilt) * Math.sin(az),
-      );
-      branch(top, d, shape.reach * size, shape.thick * size * 0.65, 2);
-    }
-    // Clusters at the tips, a darker mass inside, all at random sizes and turns.
-    let lowest = Infinity;
-    let highest = -Infinity;
-    for (const t of tips) {
-      lowest = Math.min(lowest, t[1]);
-      highest = Math.max(highest, t[1]);
-    }
-    const centre: V3 = [
-      tips.reduce((a, t) => a + t[0], 0) / tips.length,
-      (lowest + highest) / 2,
-      tips.reduce((a, t) => a + t[2], 0) / tips.length,
-    ];
-    const [lo, hi] = shape.cluster;
-    for (const t of tips) {
-      if (r(k++) < shape.gaps) continue;
-      for (let c = 0; c < shape.bunch; c++) {
-        const rad = (lo + (hi - lo) * r(k++)) * size;
-        const q = () => (r(k++) - 0.5) * rad * 1.6;
+      // Clusters at the tips, a darker mass inside, all at random sizes and turns.
+      let lowest = Infinity;
+      let highest = -Infinity;
+      for (const t of tips) {
+        lowest = Math.min(lowest, t[1]);
+        highest = Math.max(highest, t[1]);
+      }
+      const centre: V3 = [
+        tips.reduce((a, t) => a + t[0], 0) / tips.length,
+        (lowest + highest) / 2,
+        tips.reduce((a, t) => a + t[2], 0) / tips.length,
+      ];
+      const [lo, hi] = shape.cluster;
+      for (const t of tips) {
+        if (r(k++) < shape.gaps) continue;
+        for (let c = 0; c < shape.bunch; c++) {
+          const rad = (lo + (hi - lo) * r(k++)) * size;
+          const q = () => (r(k++) - 0.5) * rad * 1.6;
+          b.part(
+            CLUSTERS[k % 3] ?? BOX,
+            crown,
+            [t[0] + q(), t[1] + q() * 0.7 + rad * 0.2, t[2] + q()],
+            [rad, rad * (0.8 + 0.3 * r(k++)), rad],
+            [0, r(k++) * 6, 0],
+          );
+        }
+      }
+      const spreadX = Math.max(...tips.map((t) => Math.abs(t[0] - centre[0]))) * 0.6;
+      const spreadZ = Math.max(...tips.map((t) => Math.abs(t[2] - centre[2]))) * 0.6;
+      for (let c = 0; c < 8; c++) {
+        const rad = hi * size * (1 + 0.3 * r(k++));
         b.part(
-          CLUSTERS[k % 3] ?? BOX,
+          CLUSTERS[c % 3] ?? BOX,
           crown,
-          [t[0] + q(), t[1] + q() * 0.7 + rad * 0.2, t[2] + q()],
-          [rad, rad * (0.8 + 0.3 * r(k++)), rad],
-          [0, r(k++) * 6, 0],
+          [
+            centre[0] + (r(k++) - 0.5) * 2 * spreadX,
+            centre[1] + (r(k++) - 0.5) * (highest - lowest) * 0.5,
+            centre[2] + (r(k++) - 0.5) * 2 * spreadZ,
+          ],
+          [rad, rad * 0.85, rad],
         );
       }
-    }
-    const spreadX = Math.max(...tips.map((t) => Math.abs(t[0] - centre[0]))) * 0.6;
-    const spreadZ = Math.max(...tips.map((t) => Math.abs(t[2] - centre[2]))) * 0.6;
-    for (let c = 0; c < 8; c++) {
-      const rad = hi * size * (1 + 0.3 * r(k++));
-      b.part(
-        CLUSTERS[c % 3] ?? BOX,
-        crown,
-        [
-          centre[0] + (r(k++) - 0.5) * 2 * spreadX,
-          centre[1] + (r(k++) - 0.5) * (highest - lowest) * 0.5,
-          centre[2] + (r(k++) - 0.5) * 2 * spreadZ,
-        ],
-        [rad, rad * 0.85, rad],
-      );
-    }
-    b.post([0, 0, 0], shape.thick * size + 0.1, 3);
-    b.shadow([0, 0, 0], (spreadX + spreadZ + 1.5) * 1.6, 9 * size);
-    if (blossom) b.mark(centre);
-  });
+      b.post([0, 0, 0], shape.thick * size + 0.1, 3);
+      b.shadow([0, 0, 0], (spreadX + spreadZ + 1.5) * 1.6, 9 * size);
+      if (blossom) b.mark(centre);
+    }),
+  );
 }
 
 /** A bench of slats on iron legs, its seat facing local +z. */
 function bench(b: Batch, at: V3, rotY: number) {
-  b.within(at, rotY, () => {
-    b.part(BOX, M.bark, [0, 0.45, 0], [1.8, 0.08, 0.5]);
-    b.part(BOX, M.bark, [0, 0.8, -0.25], [1.8, 0.4, 0.08]);
-    for (const x of [-0.75, 0.75]) b.part(BOX, M.iron, [x, 0.22, 0], [0.08, 0.45, 0.5]);
-  });
+  b.thing("bench", at, 0.9, 1, () =>
+    b.within(at, rotY, () => {
+      b.part(BOX, M.bark, [0, 0.45, 0], [1.8, 0.08, 0.5]);
+      b.part(BOX, M.bark, [0, 0.8, -0.25], [1.8, 0.4, 0.08]);
+      for (const x of [-0.75, 0.75]) b.part(BOX, M.iron, [x, 0.22, 0], [0.08, 0.45, 0.5]);
+    }),
+  );
 }
 
 /** An advertising column, as on every Paris corner: green base and dome, posters between. */
 function column(b: Batch, at: V3) {
-  b.within(at, 0, () => {
-    b.post([0, 0, 0], 1.5, 4);
-    b.part(CYL, M.green, [0, 0.4, 0], [1.4, 0.8, 1.4]);
-    b.part(CYL, M.cream, [0, 1.9, 0], [1.2, 2.2, 1.2]);
-    for (let k = 0; k < 4; k++)
-      b.within([0, 0, 0], (k * Math.PI) / 2, () =>
-        b.part(BOX, k % 2 ? M.poster : M.awning, [0, 2, 0.61], [0.7, 1.2, 0.04]),
-      );
-    b.part(CYL, M.green, [0, 3.1, 0], [1.5, 0.25, 1.5]);
-    b.part(DOME, M.green, [0, 3.2, 0], [0.7, 0.6, 0.7]);
-    b.part(CYL, M.gold, [0, 4, 0], [0.12, 0.5, 0.12]);
-  });
+  b.thing("column", at, 0.75, 4.2, () =>
+    b.within(at, 0, () => {
+      b.post([0, 0, 0], 1.5, 4);
+      b.part(CYL, M.green, [0, 0.4, 0], [1.4, 0.8, 1.4]);
+      b.part(CYL, M.cream, [0, 1.9, 0], [1.2, 2.2, 1.2]);
+      for (let k = 0; k < 4; k++)
+        b.within([0, 0, 0], (k * Math.PI) / 2, () =>
+          b.part(BOX, k % 2 ? M.poster : M.awning, [0, 2, 0.61], [0.7, 1.2, 0.04]),
+        );
+      b.part(CYL, M.green, [0, 3.1, 0], [1.5, 0.25, 1.5]);
+      b.part(DOME, M.green, [0, 3.2, 0], [0.7, 0.6, 0.7]);
+      b.part(CYL, M.gold, [0, 4, 0], [0.12, 0.5, 0.12]);
+    }),
+  );
 }
 
 /** A newspaper kiosk: a green booth with a lit hatch and a pointed roof. */
 function kiosk(b: Batch, at: V3, rotY: number) {
-  b.within(at, rotY, () => {
-    b.post([0, 0, 0], 2.3, 3.4);
-    b.part(BOX, M.green, [0, 1.3, 0], [2.2, 2.6, 2]);
-    b.part(BOX, M.window, [0, 1.5, 1.01], [1.5, 0.9, 0.05]);
-    b.part(BOX, M.poster, [1.11, 1.6, 0], [0.04, 1, 1.2]);
-    b.part(ROOF, M.green, [0, 3, 0], [2.6, 0.8, 2.4]);
-    b.part(CYL, M.gold, [0, 3.6, 0], [0.1, 0.5, 0.1]);
-  });
+  b.thing("kiosk", at, 1.2, 3.6, () =>
+    b.within(at, rotY, () => {
+      b.post([0, 0, 0], 2.3, 3.4);
+      b.part(BOX, M.green, [0, 1.3, 0], [2.2, 2.6, 2]);
+      b.part(BOX, M.window, [0, 1.5, 1.01], [1.5, 0.9, 0.05]);
+      b.part(BOX, M.poster, [1.11, 1.6, 0], [0.04, 1, 1.2]);
+      b.part(ROOF, M.green, [0, 3, 0], [2.6, 0.8, 2.4]);
+      b.part(CYL, M.gold, [0, 3.6, 0], [0.1, 0.5, 0.1]);
+    }),
+  );
 }
 
 /** A bookseller's box on the quay wall, lid propped open over its books. */
 function bookstall(b: Batch, at: V3, rotY: number) {
-  b.within(at, rotY, () => {
-    b.part(BOX, M.green, [0, 0.35, 0], [2, 0.7, 0.8]);
-    b.part(BOX, M.poster, [-0.4, 0.72, 0.05], [0.8, 0.06, 0.6]);
-    b.part(BOX, M.cream, [0.45, 0.72, 0.05], [0.8, 0.06, 0.6]);
-    b.part(BOX, M.green, [0, 1.05, -0.55], [2, 0.06, 0.8], [1.2, 0, 0]);
-  });
+  b.thing("stall", at, 1, 1.3, () =>
+    b.within(at, rotY, () => {
+      b.part(BOX, M.green, [0, 0.35, 0], [2, 0.7, 0.8]);
+      b.part(BOX, M.poster, [-0.4, 0.72, 0.05], [0.8, 0.06, 0.6]);
+      b.part(BOX, M.cream, [0.45, 0.72, 0.05], [0.8, 0.06, 0.6]);
+      b.part(BOX, M.green, [0, 1.05, -0.55], [2, 0.06, 0.8], [1.2, 0, 0]);
+    }),
+  );
 }
 
 // ------------------------------------------------------------------ street furniture
@@ -709,59 +595,67 @@ function parkedBike(b: Batch, at: V3, rotY: number, frame: Swatch) {
   const f = hex(frame);
   const tyre = hex("#17132a");
   const steel = hex("#c0a6a8");
-  b.within(at, rotY, () => {
-    for (const z of [-0.52, 0.52]) {
-      b.part(DISC, tyre, [0, 0.34, z], [0.68, 0.68, 0.05], [0, Math.PI / 2, 0]);
-      b.part(DISC, steel, [0, 0.34, z], [0.5, 0.5, 0.055], [0, Math.PI / 2, 0]);
-      b.part(DISC, tyre, [0, 0.34, z], [0.1, 0.1, 0.07], [0, Math.PI / 2, 0]);
-    }
-    limb(b, f, [0, 0.34, -0.52], [0, 0.78, -0.12], 0.05);
-    limb(b, f, [0, 0.34, -0.52], [0, 0.4, 0.05], 0.05);
-    limb(b, f, [0, 0.4, 0.05], [0, 0.82, -0.18], 0.05);
-    limb(b, f, [0, 0.8, -0.15], [0, 0.82, 0.38], 0.05);
-    limb(b, f, [0, 0.4, 0.05], [0, 0.84, 0.4], 0.05);
-    limb(b, f, [0, 0.34, 0.52], [0, 0.95, 0.42], 0.045);
-    b.part(BOX, hex("#39302d"), [0, 0.9, -0.2], [0.12, 0.05, 0.24]);
-    b.part(BOX, steel, [0, 1.0, 0.42], [0.46, 0.035, 0.035]);
-  });
+  b.thing("small", at, 0.6, 1, () =>
+    b.within(at, rotY, () => {
+      for (const z of [-0.52, 0.52]) {
+        b.part(DISC, tyre, [0, 0.34, z], [0.68, 0.68, 0.05], [0, Math.PI / 2, 0]);
+        b.part(DISC, steel, [0, 0.34, z], [0.5, 0.5, 0.055], [0, Math.PI / 2, 0]);
+        b.part(DISC, tyre, [0, 0.34, z], [0.1, 0.1, 0.07], [0, Math.PI / 2, 0]);
+      }
+      limb(b, f, [0, 0.34, -0.52], [0, 0.78, -0.12], 0.05);
+      limb(b, f, [0, 0.34, -0.52], [0, 0.4, 0.05], 0.05);
+      limb(b, f, [0, 0.4, 0.05], [0, 0.82, -0.18], 0.05);
+      limb(b, f, [0, 0.8, -0.15], [0, 0.82, 0.38], 0.05);
+      limb(b, f, [0, 0.4, 0.05], [0, 0.84, 0.4], 0.05);
+      limb(b, f, [0, 0.34, 0.52], [0, 0.95, 0.42], 0.045);
+      b.part(BOX, hex("#39302d"), [0, 0.9, -0.2], [0.12, 0.05, 0.24]);
+      b.part(BOX, steel, [0, 1.0, 0.42], [0.46, 0.035, 0.035]);
+    }),
+  );
 }
 
 /** Bike parking: a row of iron hoops, with two bicycles locked to them. */
 function bikeStand(b: Batch, at: V3, rotY: number, seed: number) {
   const iron = hex("#39302d");
-  b.within(at, rotY, () => {
-    b.post([0, 0, 0], 2.6, 1);
-    b.post([1.2, 0, 0], 1.4, 1);
-    b.post([-1.2, 0, 0], 1.4, 1);
-    for (let k = 0; k < 4; k++) {
-      const x = -1.5 + k;
-      for (const z of [-0.35, 0.35]) b.part(CYL, iron, [x, 0.4, z], [0.06, 0.8, 0.06]);
-      b.part(BOX, iron, [x, 0.8, 0], [0.06, 0.06, 0.76]);
-    }
-    const colours = ["#2f3271", "#ae3b41", "#5a7a3a", "#e69b41"] as const;
-    parkedBike(b, [-1.0 + (seed % 2) * 0.2, 0, 0], 0, colours[seed % 4] ?? "#2f3271");
-    parkedBike(b, [1.05, 0, 0.05], 0.06, colours[(seed + 2) % 4] ?? "#ae3b41");
-  });
+  b.thing("small", at, 1.4, 1, () =>
+    b.within(at, rotY, () => {
+      b.post([0, 0, 0], 2.6, 1);
+      b.post([1.2, 0, 0], 1.4, 1);
+      b.post([-1.2, 0, 0], 1.4, 1);
+      for (let k = 0; k < 4; k++) {
+        const x = -1.5 + k;
+        for (const z of [-0.35, 0.35]) b.part(CYL, iron, [x, 0.4, z], [0.06, 0.8, 0.06]);
+        b.part(BOX, iron, [x, 0.8, 0], [0.06, 0.06, 0.76]);
+      }
+      const colours = ["#2f3271", "#ae3b41", "#5a7a3a", "#e69b41"] as const;
+      parkedBike(b, [-1.0 + (seed % 2) * 0.2, 0, 0], 0, colours[seed % 4] ?? "#2f3271");
+      parkedBike(b, [1.05, 0, 0.05], 0.06, colours[(seed + 2) % 4] ?? "#ae3b41");
+    }),
+  );
 }
 
 /** A street bin as in Paris: a green hoop on a post holding a pale bag. */
 function bin(b: Batch, at: V3) {
-  b.within(at, 0, () => {
-    b.post([0, 0, 0], 0.5, 1.1);
-    b.part(CYL, hex("#34502e"), [0, 0.5, 0], [0.08, 1, 0.08]);
-    b.part(CYL, hex("#5a7a3a"), [0, 0.95, 0.22], [0.48, 0.06, 0.48]);
-    b.part(CYL, hex("#c0a6a8"), [0, 0.65, 0.22], [0.42, 0.62, 0.42]);
-  });
+  b.thing("small", at, 0.35, 1, () =>
+    b.within(at, 0, () => {
+      b.post([0, 0, 0], 0.5, 1.1);
+      b.part(CYL, hex("#34502e"), [0, 0.5, 0], [0.08, 1, 0.08]);
+      b.part(CYL, hex("#5a7a3a"), [0, 0.95, 0.22], [0.48, 0.06, 0.48]);
+      b.part(CYL, hex("#c0a6a8"), [0, 0.65, 0.22], [0.42, 0.62, 0.42]);
+    }),
+  );
 }
 
 /** A short iron bollard with a rounded cap. */
 function bollard(b: Batch, at: V3) {
-  b.within(at, 0, () => {
-    b.post([0, 0, 0], 0.3, 0.9);
-    b.part(CYL, hex("#39302d"), [0, 0.4, 0], [0.18, 0.8, 0.18]);
-    b.part(CYL, hex("#39302d"), [0, 0.05, 0], [0.26, 0.1, 0.26]);
-    b.part(BALL_GLOW, hex("#866324"), [0, 0.84, 0], [0.2, 0.14, 0.2]);
-  });
+  b.thing("small", at, 0.2, 0.9, () =>
+    b.within(at, 0, () => {
+      b.post([0, 0, 0], 0.3, 0.9);
+      b.part(CYL, hex("#39302d"), [0, 0.4, 0], [0.18, 0.8, 0.18]);
+      b.part(CYL, hex("#39302d"), [0, 0.05, 0], [0.26, 0.1, 0.26]);
+      b.part(BALL_GLOW, hex("#866324"), [0, 0.84, 0], [0.2, 0.14, 0.2]);
+    }),
+  );
 }
 
 /** A drain grate in the gutter: a dark slot under iron bars. */
@@ -787,7 +681,82 @@ function manhole(b: Batch, at: V3) {
 
 /** Where the ring road round the square runs: from its inner kerb to its outer one. */
 const RING_ROAD = [SQUARE_RADIUS + 0.6, SQUARE_RADIUS + 6] as const;
+/** The two by the square, which also carry La Diva's season (diva/folklore.ts). */
+export const THEATRE_COLUMNS = [-62, 105].map((deg) => {
+  const a = (deg * Math.PI) / 180;
+  const r = RING_ROAD[1] + 1.6;
+  return [r * Math.cos(a), r * Math.sin(a)] as const;
+});
 const RING_ROAD_GEO = new RingGeometry(RING_ROAD[0], RING_ROAD[1], 64).rotateX(-Math.PI / 2);
+
+/**
+ * A curved flower bed on a ring round the square's centre: a low stone kerb, earth, and
+ * bushes built of many small leaf clusters like the trees' crowns, tallest along the
+ * middle, with blossom gathered on top in drifts of one colour.
+ */
+function flowerBed(b: Batch, mid: number, ring: number, reach: number) {
+  const r = (n: number) => {
+    const v = Math.sin(n * 127.1 + mid * 311.7) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  const at = (a: number, d: number, y: number): V3 => [d * Math.cos(a), y, d * Math.sin(a)];
+  const half = 0.85;
+  const cuts = 7;
+  const step = (reach * 2) / cuts;
+  for (let i = 0; i < cuts; i++) {
+    const a = mid - reach + (i + 0.5) * step;
+    // Local x runs along the ring.
+    const turn: V3 = [0, Math.PI / 2 - a, 0];
+    b.part(BOX, M.shade, at(a, ring, 0.26), [ring * step * 1.12, 0.2, half * 2], turn);
+    for (const side of [-1, 1]) {
+      const d = ring + side * half;
+      b.part(BOX, M.cream, at(a, d, 0.3), [d * step * 1.06, 0.32, 0.16], turn);
+    }
+    b.post(at(a, ring, 0), half * 1.6, 0.9);
+  }
+  for (const end of [-1, 1]) {
+    const a = mid + end * reach;
+    b.part(BOX, M.cream, at(a, ring, 0.3), [0.16, 0.32, half * 2 + 0.16], [0, Math.PI / 2 - a, 0]);
+  }
+  let k = 0;
+  const bushes = 7;
+  for (let i = 0; i < bushes; i++) {
+    const a = mid + (reach - 0.09) * ((2 * i) / (bushes - 1) - 1);
+    const tall = 0.75 + 0.3 * r(k++);
+    for (let c = 0; c < 7; c++) {
+      const out = c === 0 ? 0 : 0.42;
+      const turn = (c / 6) * Math.PI * 2 + r(k++);
+      const rad = c === 0 ? 0.42 : 0.26 + 0.1 * r(k++);
+      b.part(
+        BUSHES[k % 3] ?? BOX,
+        M.bush,
+        at(
+          a + (Math.cos(turn) * out) / ring,
+          ring + Math.sin(turn) * out,
+          c === 0 ? tall : 0.52 + 0.14 * r(k++),
+        ),
+        [rad, rad * 0.9, rad],
+        [0, r(k++) * 6, 0],
+      );
+    }
+    const bloom = [M.blossom, M.cloud, M.bloomRose][i % 3] ?? M.blossom;
+    for (let f = 0; f < 14; f++) {
+      const turn = f * 2.4 + r(k++);
+      const out = 0.12 + 0.44 * r(k++);
+      const size = 0.05 + 0.035 * r(k++);
+      b.part(
+        CLUMP,
+        bloom,
+        at(
+          a + (Math.cos(turn) * out) / ring,
+          ring + Math.sin(turn) * out,
+          0.36 + tall - out * 0.75,
+        ),
+        [size, size, size],
+      );
+    }
+  }
+}
 
 function square(b: Batch) {
   // The square, its kerb, the ring road round it and the pavement on the far side.
@@ -802,22 +771,13 @@ function square(b: Batch) {
   }
   // The fountain: basin, column, upper bowl and a spout.
   b.part(CYL, M.stone, [0, 0.4, 0], [8, 0.8, 8]);
-  b.part(CYL, M.waterLight, [0, 0.82, 0], [7.2, 0.05, 7.2]);
+  b.part(CYL, M.pond, [0, 0.82, 0], [7.2, 0.05, 7.2]);
   b.part(CYL, M.stone, [0, 1.8, 0], [1.1, 2.6, 1.1]);
   b.part(CYL, M.stone, [0, 3.1, 0], [3.6, 0.4, 3.6]);
-  b.part(CYL, M.waterLight, [0, 3.32, 0], [3.1, 0.05, 3.1]);
+  b.part(CYL, M.pond, [0, 3.32, 0], [3.1, 0.05, 3.1]);
   b.part(CYL, M.waterLight, [0, 3.9, 0], [0.3, 1.2, 0.3]);
-  // Flower beds around it, leaving paths on the axes.
-  for (let i = 0; i < 16; i++) {
-    if (i % 4 === 0 || i % 4 === 3) continue;
-    const a = ((i + 0.5) / 16) * Math.PI * 2;
-    b.part(
-      BLOB,
-      i % 2 ? M.leaf : M.leafDark,
-      [7 * Math.cos(a), 0.3, 7 * Math.sin(a)],
-      [1.3, 0.6, 1.3],
-    );
-  }
+  // Four curved flower beds around it, leaving paths on the axes.
+  for (let q = 0; q < 4; q++) flowerBed(b, ((q + 0.5) * Math.PI) / 2, 7, 0.46);
   // A ring of lamps at the edge, benches facing the fountain between them, and two
   // advertising columns and a kiosk on the corners.
   for (let i = 0; i < 10; i++) {
@@ -828,10 +788,7 @@ function square(b: Batch) {
     if (i % 2)
       bench(b, [10.5 * Math.cos(m), 0, 10.5 * Math.sin(m)], Math.atan2(-Math.cos(m), -Math.sin(m)));
   }
-  for (const deg of [-62, 105]) {
-    const a = (deg * Math.PI) / 180;
-    column(b, [(RING_ROAD[1] + 1.6) * Math.cos(a), 0, (RING_ROAD[1] + 1.6) * Math.sin(a)]);
-  }
+  for (const [x, z] of THEATRE_COLUMNS) column(b, [x, 0, z]);
   // Off every hall's line of approach to the square.
   const k = 3.6;
   kiosk(
@@ -945,18 +902,20 @@ function bistroTable(b: Batch, x: number, z: number) {
 
 /** A woven bistro chair facing local `rotY`: checked seat, rattan back, iron legs. */
 function bistroChair(b: Batch, x: number, z: number, rotY: number, red: boolean) {
-  b.within([x, 0, z], rotY, () => {
-    b.part(CYL, hex(red ? "#ae3b41" : "#fce3ba"), [0, 0.46, 0], [0.44, 0.06, 0.44]);
-    for (const [cx, cz] of [
-      [-0.1, -0.1],
-      [0.1, 0.1],
-    ] as const)
-      b.part(BOX, hex(red ? "#fce3ba" : "#ae3b41"), [cx, 0.495, cz], [0.1, 0.01, 0.1]);
-    b.part(BOX, hex("#c88843"), [0, 0.78, -0.2], [0.42, 0.5, 0.05]);
-    b.part(BOX, hex("#a47926"), [0, 1.04, -0.2], [0.44, 0.05, 0.07]);
-    for (const dx of [-0.17, 0.17])
-      for (const dz of [-0.17, 0.17]) b.part(BOX, M.iron, [dx, 0.22, dz], [0.035, 0.44, 0.035]);
-  });
+  b.thing("small", [x, 0, z], 0.3, 1, () =>
+    b.within([x, 0, z], rotY, () => {
+      b.part(CYL, hex(red ? "#ae3b41" : "#fce3ba"), [0, 0.46, 0], [0.44, 0.06, 0.44]);
+      for (const [cx, cz] of [
+        [-0.1, -0.1],
+        [0.1, 0.1],
+      ] as const)
+        b.part(BOX, hex(red ? "#fce3ba" : "#ae3b41"), [cx, 0.495, cz], [0.1, 0.01, 0.1]);
+      b.part(BOX, hex("#c88843"), [0, 0.78, -0.2], [0.42, 0.5, 0.05]);
+      b.part(BOX, hex("#a47926"), [0, 1.04, -0.2], [0.44, 0.05, 0.07]);
+      for (const dx of [-0.17, 0.17])
+        for (const dz of [-0.17, 0.17]) b.part(BOX, M.iron, [dx, 0.22, dz], [0.035, 0.44, 0.035]);
+    }),
+  );
 }
 
 /** A terracotta pot of real 3D blossom or leaves. */
@@ -1048,20 +1007,22 @@ const SHOP_NAMES: Record<Shop, readonly string[]> = {
 /** A chalkboard menu on its A-frame, with chalk lines both sides. */
 function chalkboard(b: Batch, x: number, z: number, rotY: number) {
   b.post([x, 0, z], 0.7, 1.2);
-  b.within([x, 0, z], rotY, () => {
-    for (const sz of [1, -1]) {
-      b.part(BOX, hex("#934e30"), [0, 0.6, sz * 0.12], [0.66, 1.2, 0.05], [sz * 0.18, 0, 0]);
-      b.part(BOX, hex("#1e234a"), [0, 0.65, sz * 0.15], [0.54, 0.9, 0.02], [sz * 0.18, 0, 0]);
-      for (let l = 0; l < 4; l++)
-        b.part(
-          BOX,
-          hex("#fce3ba"),
-          [-0.05 + (l % 2) * 0.04, 0.95 - l * 0.18, sz * 0.18 - sz * l * 0.03],
-          [0.32 - (l % 2) * 0.1, 0.03, 0.01],
-          [sz * 0.18, 0, 0],
-        );
-    }
-  });
+  b.thing("small", [x, 0, z], 0.4, 1.2, () =>
+    b.within([x, 0, z], rotY, () => {
+      for (const sz of [1, -1]) {
+        b.part(BOX, hex("#934e30"), [0, 0.6, sz * 0.12], [0.66, 1.2, 0.05], [sz * 0.18, 0, 0]);
+        b.part(BOX, hex("#1e234a"), [0, 0.65, sz * 0.15], [0.54, 0.9, 0.02], [sz * 0.18, 0, 0]);
+        for (let l = 0; l < 4; l++)
+          b.part(
+            BOX,
+            hex("#fce3ba"),
+            [-0.05 + (l % 2) * 0.04, 0.95 - l * 0.18, sz * 0.18 - sz * l * 0.03],
+            [0.32 - (l % 2) * 0.1, 0.03, 0.01],
+            [sz * 0.18, 0, 0],
+          );
+      }
+    }),
+  );
 }
 
 /** A dress form in a shop window: a stand, a torso and a skirt in the season's colour. */
@@ -1518,17 +1479,17 @@ const litWindow = (seed: number) => (seed * 2654435761) % 7 > 2;
  * dormers and chimney pots. The seed `n` varies the wall tone, roof, awning, flowers and
  * an occasional corner rotunda, so no two neighbours match.
  */
-function block(b: Batch, s: BlockSpec, n: number) {
+export function block(b: Batch, s: BlockSpec, n: number) {
   const top = GROUND_FLOOR + s.storeys * STOREY;
   const eave = top + 0.4;
   const front = BLOCK_D / 2;
   const side = BLOCK_W / 2;
   const repo = s.repo;
   const pane = (i: number) =>
-    repo?.classified ? M.frost : repo || litWindow(n * 97 + i) ? M.window : M.dark;
-  const wall = rand(n, 1) < 0.65 ? M.cream : M.sand;
-  const trim = wall === M.cream ? M.sand : M.stone;
-  const roof = rand(n, 2) < 0.6 ? M.slate : M.slateDark;
+    repo?.classified ? M.frost : repo || litWindow(n * 97 + i) ? F.pane : F.paneDark;
+  const stone = pick(STREET, rand(n, 1));
+  const { wall, base: rough, trim } = stone;
+  const roof = rand(n, 2) < 0.6 ? F.roof : F.roofDark;
   const awning = repo
     ? repo.classified
       ? null
@@ -1541,14 +1502,14 @@ function block(b: Batch, s: BlockSpec, n: number) {
   const flowers = rand(n, 5) < 0.7;
   const shutters = SHUTTERS[Math.floor(rand(n, 7) * SHUTTERS.length)] ?? "#a58c98";
   const rotunda = !repo && rand(n, 6) < 0.12;
-  const flower = (k: number) => (rand(n, k) < 0.5 ? M.blossom : M.leaf);
 
   b.within([s.x, 0, s.z], s.rotY, () => {
     // Body, the ground floor's stone base, and cornices over the shops and under the roof.
     b.part(BOX, wall, [0, top / 2, 0], [BLOCK_W, top, BLOCK_D]);
-    b.part(BOX, trim, [0, GROUND_FLOOR / 2, 0], [BLOCK_W + 0.2, GROUND_FLOOR, BLOCK_D + 0.2]);
+    b.part(BOX, rough, [0, GROUND_FLOOR / 2, 0], [BLOCK_W + 0.2, GROUND_FLOOR, BLOCK_D + 0.2]);
     b.part(BOX, trim, [0, GROUND_FLOOR + 0.15, 0], [BLOCK_W + 0.4, 0.3, BLOCK_D + 0.4]);
     b.part(BOX, trim, [0, top + 0.2, 0], [BLOCK_W + 0.5, 0.4, BLOCK_D + 0.5]);
+    cornice(b, trim, [0, top - 0.45, front], BLOCK_W, 0.6, 0.45);
 
     if (s.shop) shopFront(b, s.shop, n, front, { name: s.shopName, lane: s.lane });
     // Shop fronts: two arched windows and an arched door.
@@ -1595,16 +1556,16 @@ function block(b: Batch, s: BlockSpec, n: number) {
         const glass = pane(f * 16 + i);
         b.part(BOX, glass, [x, y, front + 0.05], [1.1, 2, 0.1]);
         if (!repo)
-          dressWindow(b, glass === M.window, x, y, front, rand(n, 200 + f * 8 + i), shutters);
+          dressWindow(b, glass === F.pane, x, y, front, rand(n, 200 + f * 8 + i), shutters);
         b.part(BOX, pane(f * 16 + 4 + i), [x, y, -front - 0.05], [1.1, 2, 0.1]);
-        b.part(BOX, trim, [x, y + 1.2, front + 0.1], [1.5, 0.25, 0.2]);
+        casement(b, trim, [x, y, front]);
         if (balcony) {
           if (flowers && rand(n, 20 + f * 4 + i) < 0.5)
-            b.part(BOX, flower(40 + i), [x, base + 0.85, front + 0.75], [1.2, 0.4, 0.35]);
+            flowerBox(b, [x, base + 0.7, front + 0.7], 1.2);
         } else {
-          b.part(BOX, M.iron, [x, base + 0.75, front + 0.2], [1.3, 0.5, 0.06]);
+          b.part(BOX, F.ironwork, [x, base + 0.85, front + 0.26], [1.36, 0.62, 0.03]);
           if (flowers && rand(n, 20 + f * 4 + i) < 0.45)
-            b.part(BOX, flower(50 + f + i), [x, base + 0.5, front + 0.3], [1.2, 0.4, 0.4]);
+            flowerBox(b, [x, base + 0.55, front + 0.36], 1.2);
         }
       });
       SIDE_Z.forEach((z, i) => {
@@ -1613,7 +1574,9 @@ function block(b: Batch, s: BlockSpec, n: number) {
       });
       if (balcony) {
         b.part(BOX, trim, [0, base + 0.5, front + 0.45], [BLOCK_W, 0.2, 0.9]);
-        b.part(BOX, M.iron, [0, base + 0.95, front + 0.88], [BLOCK_W, 0.7, 0.06]);
+        b.part(BOX, F.ironwork, [0, base + 0.96, front + 0.88], [BLOCK_W, 0.74, 0.03]);
+        for (const k of [-1, 1])
+          b.part(BOX, F.ironwork, [k * side, base + 0.96, front + 0.45], [0.03, 0.74, 0.86]);
       }
     }
 
@@ -1714,97 +1677,127 @@ function conservatoire(b: Batch, lot: Lot, n: number) {
   const w = VENUE.w;
   const d = VENUE.d;
   const front = d / 2;
-  const bay = front + 0.8;
+  const deep = 0.8;
+  const bay = front + deep;
   const ground = 4.6;
   const rooms = Math.min(Math.max(lot.rooms.length, 3), 7);
+  const s = STONE;
+  const onStreet = acrossCanal(lot.x, lot.z);
   b.within([lot.x, 0, lot.z], lot.rotY, () => {
-    smallSquare(b, n, acrossCanal(lot.x, lot.z));
+    smallSquare(b, n, onStreet);
     directoryStand(b, lot);
 
-    // Brick body on a stone ground floor, a string course at each floor, cornice and attic.
-    b.part(BOX, M.stone, [0, 0.25, 0], [w + 0.4, 0.5, d + 0.4]);
-    b.part(BOX, M.pot, [0, h / 2, 0], [w, h, d]);
-    b.part(BOX, M.cream, [0, ground / 2, 0], [w + 0.15, ground, d + 0.15]);
-    for (let y = 1.0; y < ground - 0.3; y += 0.7)
-      b.part(BOX, M.sand, [0, y, front + 0.09], [w + 0.16, 0.06, 0.02]);
-    for (const y of [ground, h - 2.4]) b.part(BOX, M.cream, [0, y, 0], [w + 0.4, 0.3, d + 0.4]);
-    b.part(BOX, M.cream, [0, h, 0], [w + 0.7, 0.55, d + 0.7]);
-    b.part(BOX, M.pot, [0, h + 0.6, front - 0.1], [w, 0.7, 0.3]);
+    // Brick on a stone ground floor, a moulding at each floor, a cornice and a brick attic.
+    b.part(BOX, s.trim, [0, 0.25, 0], [w + 0.4, 0.5, d + 0.4]);
+    b.part(BOX, F.brick, [0, h / 2, 0], [w, h, d]);
+    b.part(BOX, s.base, [0, (ground + 0.5) / 2, 0], [w + 0.15, ground - 0.5, d + 0.15]);
+    for (const y of [ground, h - 2.4]) b.part(BOX, s.trim, [0, y, 0], [w + 0.4, 0.3, d + 0.4]);
+    b.part(BOX, s.trim, [0, h, 0], [w + 0.7, 0.4, d + 0.7]);
+    cornice(b, s.trim, [0, h - 0.75, front], w, 0.75, 0.45);
+    for (const k of [-1, 1]) balustrade(b, s.trim, [k * 5.1, h + 0.2, front + 0.1], 3.6);
     // Stone quoins up every corner, long and short in turn.
     for (const x of [-w / 2, w / 2])
       for (const z of [front, -front])
-        for (let y = ground + 0.25, k = 0; y < h - 0.3; y += 0.5, k++)
-          b.part(BOX, M.cream, [x, y, z], [k % 2 ? 0.9 : 0.55, 0.4, k % 2 ? 0.55 : 0.9]);
+        for (let y = ground + 0.25, k = 0; y < h - 0.7; y += 0.5, k++)
+          b.part(BOX, s.trim, [x, y, z], [k % 2 ? 0.9 : 0.55, 0.4, k % 2 ? 0.55 : 0.9]);
 
-    // One tall lit window per room on the piano nobile, each in a stone surround with a
-    // small iron balcony; square windows above.
+    // One tall lit window per room on the first floor, each with an iron balcony and
+    // flowers; low windows above.
     const span = w - 2.4;
+    const tall = h - 2.55 - ground - 0.55 - 1.05;
     for (let i = 0; i < rooms; i++) {
       const x = -span / 2 + (span * (i + 0.5)) / rooms;
       if (Math.abs(x) < 1.6) continue;
-      arched(b, M.cream, x, ground + 0.55, front + 0.04, 1.35, 3.1);
-      arched(b, M.window, x, ground + 0.6, front + 0.08, 1.05, 2.8);
-      b.part(BOX, M.iron, [x, ground + 0.85, front + 0.4], [1.4, 0.06, 0.6]);
-      b.part(BOX, M.iron, [x, ground + 1.2, front + 0.68], [1.4, 0.7, 0.04]);
-      b.part(BOX, M.cream, [x, h - 1.4, front + 0.05], [1.15, 1.25, 0.06]);
-      b.part(BOX, M.window, [x, h - 1.4, front + 0.09], [0.85, 0.95, 0.04]);
+      archedWindow(b, [x, ground + 0.4, front], 1.05, Math.min(2.5, tall), {
+        stone: s,
+        sill: false,
+        down: 4,
+      });
+      b.part(BOX, s.trim, [x, ground + 0.32, front + 0.35], [1.6, 0.14, 0.7]);
+      b.part(BOX, F.ironwork, [x, ground + 0.72, front + 0.68], [1.56, 0.68, 0.03]);
+      flowerBox(b, [x, ground + 0.52, front + 0.82], 1.4);
+      b.part(BOX, s.trim, [x, h - 1.5, front + 0.03], [1.2, 1.2, 0.1]);
+      b.part(BOX, F.pane, [x, h - 1.5, front + 0.07], [0.9, 0.9, 0.06]);
     }
-    // Lit arched windows along the stone ground floor, either side of the portal.
-    for (const x of [-5.2, -3.4, 3.4, 5.2]) arched(b, M.window, x, 0.9, front + 0.1, 1.2, 2.3);
+    // Arched windows along the stone ground floor, either side of the portal.
+    for (const x of [-5.5, -3.6, 3.6, 5.5])
+      archedWindow(b, [x, 1, front + 0.08], 1.2, 1.8, { stone: s });
 
-    // The stone portal: pilasters, the arched doorway and its open gates, the marquee.
-    b.part(BOX, M.cream, [0, (h - 1.2) / 2, front + 0.4], [4.6, h - 1.2, 0.8]);
+    // The stone portal: a bay with a recessed doorway, a window over it, and pilasters.
+    const high = h - 1.1;
+    pierced(b, s.base, [0, 0, front], 4.8, ground, deep, [{ x: 0, y: 0.5, w: 2.4, h: 1.9 }]);
+    b.within([0, ground, 0], 0, () =>
+      pierced(b, s.wall, [0, 0, front], 4.8, high - ground, deep, [
+        { x: 0, y: 0.7, w: 1.8, h: Math.min(2.4, tall) },
+      ]),
+    );
+    doorway(b, [0, 0.5, front + 0.12], 2.4, 1.9, deep - 0.12, s, false);
+    archedWindow(b, [0, ground + 0.7, bay], 1.8, Math.min(2.4, tall), {
+      stone: s,
+      across: 3,
+      down: 4,
+      recess: 0.55,
+      flowers: true,
+    });
     for (const x of [-2, 2]) {
-      b.part(BOX, M.sand, [x, (h - 1.2) / 2, bay + 0.1], [0.55, h - 1.2, 0.3]);
-      b.part(BOX, M.sand, [x, h - 1.3, bay + 0.15], [0.8, 0.3, 0.45]);
+      b.part(BOX, s.trim, [x, 0.85, bay + 0.18], [0.72, 0.7, 0.4]);
+      b.part(BOX, s.shaft, [x, (high + 1.2) / 2, bay + 0.1], [0.5, high - 1.2, 0.24]);
+      b.part(BOX, s.trim, [x, high - 0.15, bay + 0.16], [0.76, 0.32, 0.42]);
     }
-    arched(b, M.window, 0, 0.5, bay + 0.02, 2.4, 2.0);
-    for (const side of [-1, 1])
-      for (let k = 0; k < 4; k++)
-        b.part(BOX, M.iron, [side * 1.32, 1.8, bay + 0.15 + k * 0.26], [0.06, 2.6, 0.06]);
-    arched(b, M.window, 0, ground + 0.6, bay + 0.02, 1.8, 2.8);
-    b.part(BOX, M.iron, [0, 4.05, bay + 1.15], [4.0, 0.12, 2.3]);
-    b.part(BOX, M.rib, [0, 3.97, bay + 1.15], [3.7, 0.04, 2.0]);
     const [bw, bh] = boardSize(lot.label);
-    b.part(BOX, M.iron, [0, MARQUEE.y, bay + 2.3], [bw + 0.3, bh + 0.2, 0.12]);
-    for (const x of [-1.8, 1.8])
-      b.part(BOX, M.iron, [x, 4.8, bay + 1.2], [0.06, 1.4, 0.06], [0.9, 0, 0]);
-
-    // A triangular pediment over the portal with a gold lyre in it.
-    b.part(PEDIMENT, M.cream, [0, h - 0.95, front + 0.55], [5.6 / 1.732, 2.0 / 1.5, 0.7]);
-    b.part(PEDIMENT, M.pot, [0, h - 0.75, front + 0.6], [4.4 / 1.732, 1.5 / 1.5, 0.7]);
-    b.part(BLOB, M.gold, [0, h - 0.1, front + 0.95], [0.32, 0.42, 0.08]);
-    for (const x of [-0.3, 0.3])
-      b.part(BOX, M.gold, [x, h + 0.05, front + 0.96], [0.06, 0.7, 0.04], [0, 0, -x * 0.6]);
+    b.part(BOX, F.iron, [0, 4.05, bay + 1.15], [4.0, 0.1, 2.3]);
+    b.part(BOX, F.glassHigh, [0, 3.98, bay + 1.15], [3.8, 0.05, 2.1]);
+    b.part(BOX, F.iron, [0, MARQUEE.y, bay + 2.3], [bw + 0.3, bh + 0.2, 0.12]);
+    for (const k of [-1, 1]) {
+      b.part(BOX, F.ironwork, [k * 2, 3.82, bay + 1.15], [0.03, 0.4, 2.3]);
+      b.part(BOX, F.iron, [k * 1.8, 4.8, bay + 1.2], [0.06, 1.4, 0.06], [0.9, 0, 0]);
+      b.part(BALL_GLOW, F.lamp, [k * 2, 3.72, bay + 2.25], [0.3, 0.36, 0.3]);
+    }
+    cornice(b, s.trim, [0, high, bay], 4.8, 0.5, 0.35);
+    pediment(b, [0, high + 0.5, front + 0.35], 5.6, 1.9, false, s);
 
     // Tall windows down both sides.
     for (const side of [-1, 1])
       b.within([side * (w / 2), 0, 0], (side * Math.PI) / 2, () => {
         for (const z of [-3.4, 0, 3.4]) {
-          arched(b, M.window, z, 1, 0.06, 1.3, 2.2);
-          arched(b, M.window, z, ground + 0.6, 0.06, 1.05, 2.8);
+          archedWindow(b, [z, 1, 0.08], 1.2, 1.8, { stone: s });
+          archedWindow(b, [z, ground + 0.5, 0], 1.05, Math.min(2.4, tall), { stone: s, down: 4 });
         }
       });
 
     // A steep slate roof with dormers, and the clock belvedere with a gold lyre on top.
-    b.part(ROOF, M.slate, [0, h + 2.1, 0], [w * 1.02, 3.6, d * 1.02]);
-    for (const x of [-4.4, 4.4]) {
-      b.part(BOX, M.cream, [x, h + 1.7, front - 1.5], [1.1, 1.3, 1.1]);
-      b.part(BOX, M.window, [x, h + 1.7, front - 0.93], [0.6, 0.8, 0.04]);
-      b.part(ROOF, M.slate, [x, h + 2.6, front - 1.5], [1.4, 0.6, 1.4]);
+    b.part(ROOF, F.roof, [0, h + 2, 0], [w * 1.0, 3.6, d * 1.0]);
+    for (const x of [-4.6, 4.6]) {
+      b.part(BOX, s.trim, [x, h + 1.5, front - 1.5], [1.2, 1.7, 1.2]);
+      archedWindow(b, [x, h + 1.05, front - 0.9], 0.6, 0.6, { stone: s, down: 2, sill: false });
+      b.part(ROOF, F.roof, [x, h + 2.6, front - 1.5], [1.5, 0.6, 1.5]);
     }
-    b.part(BOX, M.cream, [0, h + 4.4, 0], [2.6, 3.2, 2.6]);
-    b.part(DISC, M.cream, [0, h + 4.7, 1.32], [1.9, 1.9, 0.06]);
-    b.part(DISC, M.gold, [0, h + 4.7, 1.34], [1.6, 1.6, 0.04]);
-    b.part(DISC, M.lamp, [0, h + 4.7, 1.36], [1.35, 1.35, 0.04]);
-    b.part(BOX, M.dark, [0, h + 4.95, 1.4], [0.08, 0.6, 0.03]);
-    b.part(BOX, M.dark, [0.18, h + 4.7, 1.4], [0.42, 0.08, 0.03]);
-    b.part(ROOF, M.slateDark, [0, h + 6.6, 0], [3.0, 1.3, 3.0]);
-    b.part(BLOB, M.gold, [0, h + 7.6, 0], [0.3, 0.45, 0.12]);
+    b.part(BOX, s.wall, [0, h + 4.4, 0], [2.6, 3.2, 2.6]);
+    b.part(BOX, s.trim, [0, h + 6, 0], [3, 0.24, 3]);
+    for (let k = 0; k < 4; k++)
+      b.within([0, h + 4.7, 0], (k * Math.PI) / 2, () => {
+        b.part(DISC, F.gold, [0, 0, 1.32], [1.9, 1.9, 0.06]);
+        b.part(DISC, M.lamp, [0, 0, 1.36], [1.55, 1.55, 0.04]);
+        for (let i = 0; i < 12; i++)
+          b.part(
+            BOX,
+            F.bars,
+            [Math.sin((i * Math.PI) / 6) * 0.64, Math.cos((i * Math.PI) / 6) * 0.64, 1.39],
+            [0.05, i % 3 ? 0.1 : 0.18, 0.02],
+            [0, 0, (-i * Math.PI) / 6],
+          );
+        b.part(BOX, F.bars, [0, 0.24, 1.4], [0.07, 0.55, 0.03]);
+        b.part(BOX, F.bars, [0.18, 0, 1.4], [0.4, 0.07, 0.03]);
+      });
+    b.part(ROOF, F.roofDark, [0, h + 6.75, 0], [3.0, 1.3, 3.0]);
+    lyre(b, [0, h + 7.35, 0], 1.3);
 
-    [0.17, 0.34, 0.5].forEach((top, i) =>
-      b.part(BOX, M.cream, [0, top / 2, bay + 1.75 - i * 0.6], [6 - i * 0.4, top, 0.6]),
-    );
+    [0.17, 0.34, 0.5].forEach((top, i) => {
+      const z = bay + 1.75 - i * 0.6;
+      b.part(BOX, s.trim, [0, top / 2, z], [6 - i * 0.4, top, 0.62]);
+      b.part(BOX, F.carpet, [0, top / 2 + 0.02, z + 0.01], [1.7, top, 0.62]);
+    });
+    if (!onStreet) for (const k of [-1, 1]) topiary(b, [k * 4.4, 0.04, bay + 1.4], s, 1.6);
   });
 }
 
@@ -1828,7 +1821,14 @@ function bandstand(b: Batch, lot: Lot, n: number) {
     b.part(BOX, M.sand, [0, 0.07, front - 1], [2.2, 0.04, 2.6]);
     for (const x of [-w / 2 + 1.4, w / 2 - 1.4])
       for (const z of [-front + 1.4, front - 1.4]) {
-        b.part(BOX, M.leafDark, [x, 0.3, z], [2, 0.5, 2]);
+        b.part(BOX, STONE.trim, [x, 0.16, z], [2.1, 0.26, 2.1]);
+        for (const [dx, dz] of [
+          [-0.5, -0.45],
+          [0.5, -0.5],
+          [-0.45, 0.5],
+          [0.5, 0.45],
+        ] as const)
+          flowerBox(b, [x + dx, 0.3, z + dz], 0.9);
         for (let k = 0; k < 5; k++)
           b.mark([x - 0.7 + rand(n, 20 + k) * 1.4, 0.6, z - 0.7 + rand(n, 30 + k) * 1.4]);
       }
@@ -1839,15 +1839,14 @@ function bandstand(b: Batch, lot: Lot, n: number) {
       [-(w / 4 + 0.7), front, w / 2 - 1.4, 0.06],
       [w / 4 + 0.7, front, w / 2 - 1.4, 0.06],
     ] as const) {
-      b.part(BOX, M.iron, [x, 0.85, z], [sw + 0.06, 0.06, sd + 0.06]);
-      b.part(BOX, M.iron, [x, 0.35, z], [sw + 0.06, 0.06, sd + 0.06]);
+      b.part(BOX, F.ironwork, [x, 0.55, z], [sw, 0.9, sd]);
+      b.part(BOX, STONE.trim, [x, 0.08, z], [sw + 0.2, 0.16, sd + 0.2]);
     }
-    for (let x = -w / 2; x <= w / 2; x += 0.5)
-      if (Math.abs(x) > 1.3) b.part(BOX, M.iron, [x, 0.5, front], [0.04, 1, 0.04]);
     // Stone gate piers with gold urns either side of the path.
     for (const x of [-1.5, 1.5]) {
-      b.part(BOX, M.cream, [x, 0.7, front], [0.5, 1.4, 0.5]);
-      b.part(BLOB, M.gold, [x, 1.6, front], [0.2, 0.28, 0.2]);
+      b.part(BOX, STONE.wall, [x, 0.7, front], [0.5, 1.4, 0.5]);
+      b.part(BOX, STONE.trim, [x, 1.44, front], [0.66, 0.14, 0.66]);
+      vase(b, [x, 1.5, front], 0.7);
     }
 
     // The arch over the path, carrying the name board at the height of a hall's marquee.
@@ -1865,10 +1864,10 @@ function bandstand(b: Batch, lot: Lot, n: number) {
 
     // The kiosk: a stone base with steps, columns, a railing between them, the roof.
     b.within([0, 0, -0.6], 0, () => {
-      b.part(OCTA, M.cream, [0, 0.7, 0], [2 * r + 0.8, 1.4, 2 * r + 0.8]);
-      b.part(OCTA, M.sand, [0, 1.45, 0], [2 * r + 1.0, 0.12, 2 * r + 1.0]);
+      b.part(OCTA, STONE.base, [0, 0.7, 0], [2 * r + 0.8, 1.4, 2 * r + 0.8]);
+      b.part(OCTA, STONE.trim, [0, 1.45, 0], [2 * r + 1.0, 0.12, 2 * r + 1.0]);
       for (let i = 0; i < 4; i++)
-        b.part(BOX, M.cream, [0, 0.175 + i * 0.35, r + 1.5 - i * 0.35], [2.6, 0.35, 0.6]);
+        b.part(BOX, STONE.trim, [0, 0.175 + i * 0.35, r + 1.5 - i * 0.35], [2.6, 0.35, 0.6]);
       for (let k = 0; k < 8; k++) {
         const a = (k * Math.PI) / 4 + Math.PI / 8;
         const cx = Math.sin(a) * r;
@@ -1882,8 +1881,7 @@ function bandstand(b: Batch, lot: Lot, n: number) {
         b.within([Math.sin(side) * r * 0.924, 0, Math.cos(side) * r * 0.924], side, () => {
           b.part(BOX, M.green, [0, 2.45, 0], [3.4, 0.08, 0.08]);
           b.part(BOX, M.green, [0, 1.75, 0], [3.4, 0.06, 0.06]);
-          for (let x = -1.5; x <= 1.5; x += 0.3)
-            b.part(BOX, M.green, [x, 2.1, 0], [0.04, 0.7, 0.04]);
+          b.part(BOX, F.ironwork, [0, 2.1, 0], [3.4, 0.66, 0.03]);
         });
       }
       // Music stands on the platform.
@@ -1897,225 +1895,277 @@ function bandstand(b: Batch, lot: Lot, n: number) {
       }
       b.part(OCTA, M.green, [0, 5.3, 0], [2 * r + 0.6, 0.5, 2 * r + 0.6]);
       b.part(OCTA, M.gold, [0, 5.03, 0], [2 * r + 0.62, 0.06, 2 * r + 0.62]);
-      b.part(SKIRT, M.slate, [0, 6.1, 0], [2 * r + 2.2, 1.1, 2 * r + 2.2]);
-      b.part(SPIRE, M.slateDark, [0, 7.8, 0], [2 * r * 0.66, 2.4, 2 * r * 0.66]);
+      b.part(SKIRT, F.roof, [0, 6.1, 0], [2 * r + 2.2, 1.1, 2 * r + 2.2]);
+      b.part(SPIRE, F.roofDark, [0, 7.8, 0], [2 * r * 0.66, 2.4, 2 * r * 0.66]);
       b.part(CYL, M.green, [0, 9.2, 0], [0.5, 0.5, 0.5]);
-      b.part(CYL, M.gold, [0, 9.8, 0], [0.12, 0.8, 0.12]);
-      b.part(BLOB, M.gold, [0, 10.3, 0], [0.25, 0.32, 0.25]);
+      lyre(b, [0, 9.45, 0], 1.3);
     });
   });
 }
 
 /**
- * A repo's concert hall, after the stroll storyboard's "Repo Hall" (frames 6 and 9): a
- * cream stone pavilion, its middle bay standing forward with paired giant columns, a lit
- * arched doorway under an iron and glass marquee that carries the repo's name at eye level,
- * red banners with a gold clef, a curved pediment with a gold medallion, gilded figures on
- * the roofline, and steps between two lamps. Bigger repos stand taller and some get a
- * small dome. A classified hall keeps its gates shut and its glass frosted.
+ * A repo's concert hall, after the storyboards' "Repo Hall" and the opera house of the plaza
+ * reference: a pavilion of cut stone on a rougher ground floor. Its middle bay stands
+ * forward between fluted columns, with a lit, recessed doorway under an iron and glass
+ * marquee that carries the repo's name at eye level, a tall arched window over it, and a
+ * carved pediment with a treble clef in gold. Velvet banners, balconies with flowers and
+ * concert posters either side, a red carpet down the steps, a balustrade along the roof.
+ * Bigger repos stand taller, and some get a dome. A classified hall keeps its gates shut
+ * and its glass frosted.
  */
 function concertHall(b: Batch, lot: Lot, n: number) {
   const h = venueHeight(lot.storeys);
   const w = VENUE.w;
   const d = VENUE.d;
   const front = d / 2;
-  const bay = front + 0.8;
+  const deep = 0.8;
+  const bay = front + deep;
   const ground = 5.2;
   const hidden = lot.classified;
   // No two halls alike: stone, banners, pediment and columns each vary with the hall.
-  const tone = Math.floor(rand(n, 1) * 3);
-  const wall = [M.hallWall, M.cream, M.sand][tone] ?? M.hallWall;
-  const trim = tone === 2 ? M.stone : M.sand;
-  const banner = [M.awning, M.awning, M.green, M.slateDark][Math.floor(rand(n, 5) * 4)] ?? M.awning;
-  const curved = rand(n, 6) < 0.55;
+  const s = pick(STONES, rand(n, 1));
+  const cloth = pick(CLOTHS, rand(n, 5));
+  const round = rand(n, 6) < 0.55;
   const paired = rand(n, 7) < 0.6;
+  const domed = lot.storeys >= 5 && rand(n, 2) < 0.7;
+  const glass = hidden ? F.frost : F.glass;
   // On a bridge street the street itself is the forecourt.
   const onStreet = acrossCanal(lot.x, lot.z);
-  const glass = hidden ? M.frost : M.window;
-  const door = hidden ? M.frost : M.window;
-  const dome = lot.storeys >= 5 && rand(n, 2) < 0.7;
 
   b.within([lot.x, 0, lot.z], lot.rotY, () => {
     smallSquare(b, n, onStreet);
 
-    // Plinth, body, the rusticated ground floor, string course, cornice and balustrade.
-    b.part(BOX, trim, [0, 0.25, 0], [w + 0.4, 0.5, d + 0.4]);
-    b.part(BOX, wall, [0, h / 2, 0], [w, h, d]);
-    b.part(BOX, trim, [0, ground / 2, 0], [w + 0.15, ground, d + 0.15]);
-    b.part(BOX, trim, [0, ground, 0], [w + 0.5, 0.35, d + 0.5]);
-    // Rusticated joints on the ground floor, and pilasters at the corners.
-    for (let y = 1.1; y < ground - 0.3; y += 0.75)
-      b.part(BOX, M.stone, [0, y, front + 0.09], [w + 0.16, 0.07, 0.02]);
-    for (const x of [-w / 2 + 0.35, w / 2 - 0.35])
-      b.part(BOX, trim, [x, (h + ground) / 2, front + 0.12], [0.7, h - ground, 0.25]);
-    b.part(BOX, trim, [0, h, 0], [w + 0.7, 0.6, d + 0.7]);
-    b.part(BOX, trim, [0, h + 0.75, front], [w, 0.9, 0.3]);
-
-    // The middle bay stands forward, with the curved pediment rising behind its top.
-    b.part(BOX, wall, [0, (h + 0.6) / 2, front + 0.4], [6.4, h + 0.6, 0.8]);
-    if (curved) {
-      b.part(DISC, wall, [0, h + 0.3, front + 0.45], [6.2, 3.6, 0.5]);
-      b.part(DISC, M.rib, [0, h + 0.85, bay - 0.05], [1.7, 1.7, 0.1]);
-      b.part(DISC, M.dark, [0, h + 0.85, bay], [1.2, 1.2, 0.1]);
-      b.part(BLOB, M.gold, [0, h + 2.3, front + 0.45], [0.55, 0.75, 0.45]);
-    } else {
-      b.part(PEDIMENT, trim, [0, h + 0.3, front + 0.45], [7.4 / 1.732, 2.1 / 1.5, 0.7]);
-      b.part(PEDIMENT, wall, [0, h + 0.5, front + 0.5], [6.2 / 1.732, 1.6 / 1.5, 0.7]);
-      b.part(DISC, M.rib, [0, h + 1.05, bay - 0.05], [1.1, 1.1, 0.1]);
-      b.part(DISC, M.dark, [0, h + 1.05, bay], [0.75, 0.75, 0.1]);
-      b.part(BLOB, M.gold, [0, h + 2.7, front + 0.45], [0.45, 0.6, 0.4]);
-    }
-
-    // Paired giant columns either side of the door, through both floors.
-    for (const x of paired ? [-2.75, -2.05, 2.05, 2.75] : [-2.4, 2.4]) {
-      b.part(CYL, trim, [x, (h - 0.5) / 2 + 0.25, bay + 0.15], [0.48, h - 1.5, 0.48]);
-      b.part(BOX, trim, [x, h - 0.8, bay + 0.15], [0.7, 0.3, 0.7]);
-    }
-
-    // The doorway, its gates, and the marquee with the name board.
-    arched(b, door, 0, 0.5, bay + 0.02, 2.6, 2.0);
-    for (const side of [-1, 1])
-      for (let k = 0; k < 5; k++) {
-        // Open, each leaf folded back against the bay; shut, across the doorway.
-        const at: V3 = hidden
-          ? [side * (0.2 + k * 0.26), 1.9, bay + 0.12]
-          : [side * 1.42, 1.9, bay + 0.15 + k * 0.26];
-        b.part(BOX, M.iron, at, [0.06, 2.8, 0.06]);
-      }
-    b.part(BOX, M.iron, [0, 4.05, bay + 1.15], [4.4, 0.12, 2.3]);
-    b.part(BOX, hidden ? M.frost : M.rib, [0, 3.97, bay + 1.15], [4.1, 0.04, 2.0]);
-    // The name board's iron frame; its painted lettering is drawn by NameBoards.
-    const [bw, bh] = boardSize(lot.label);
-    b.part(BOX, M.iron, [0, MARQUEE.y, bay + 2.3], [bw + 0.3, bh + 0.2, 0.12]);
-    for (const x of [-2, 2])
-      b.part(BOX, M.iron, [x, 4.8, bay + 1.2], [0.06, 1.4, 0.06], [0.9, 0, 0]);
-
-    // The window above the marquee, and lit arched windows on the ground floor.
-    arched(b, glass, 0, ground + 0.5, bay + 0.02, 2.2, 2.4);
-    for (const x of [-5.4, 5.4]) arched(b, glass, x, 0.9, front + 0.1, 1.8, 2.4);
-    for (const x of [-3.9, 3.9]) {
-      // A concert poster on each side of the bay.
-      b.part(BOX, M.rib, [x, 2.2, front + 0.1], [1.15, 1.55, 0.06]);
-      b.part(BOX, hidden ? M.frost : M.poster, [x, 2.2, front + 0.14], [0.95, 1.35, 0.04]);
-    }
-
-    // Red banners with a gold clef on the upper floor; frosted panels on a classified hall.
-    for (const x of [-5.1, 5.1]) {
-      const top = h - 1.2;
-      const length = top - ground - 0.6;
-      b.part(
-        BOX,
-        hidden ? M.frost : banner,
-        [x, top - length / 2, front + 0.1],
-        [1.5, length, 0.1],
+    // Plinth, body, ground floor, and the mouldings that divide them.
+    b.part(BOX, s.trim, [0, 0.25, 0], [w + 0.5, 0.5, d + 0.5]);
+    b.part(BOX, s.wall, [0, h / 2, 0], [w, h, d]);
+    b.part(BOX, s.base, [0, (ground + 0.5) / 2, 0], [w + 0.2, ground - 0.5, d + 0.2]);
+    b.part(BOX, s.trim, [0, ground + 0.1, 0], [w + 0.4, 0.3, d + 0.4]);
+    b.part(BOX, s.trim, [0, h + 0.2, 0], [w + 1, 0.3, d + 1]);
+    cornice(b, s.trim, [0, ground - 0.2, front + 0.1], w, 0.45, 0.32);
+    cornice(b, s.trim, [0, h - 0.55, front], w, 0.9, 0.55);
+    for (const side of [-1, 1]) {
+      b.within([side * (w / 2), 0, 0], (side * Math.PI) / 2, () =>
+        cornice(b, s.trim, [0, h - 0.55, 0], d, 0.9, 0.55),
       );
-      if (!hidden) {
-        b.part(BOX, M.gold, [x, top - length / 2 + 0.3, front + 0.18], [0.16, length * 0.45, 0.05]);
-        b.part(
-          BLOB,
-          M.gold,
-          [x, top - length / 2 - length * 0.12, front + 0.18],
-          [0.42, 0.42, 0.06],
-        );
-        b.part(
-          BLOB,
-          M.gold,
-          [x, top - length / 2 + length * 0.22, front + 0.18],
-          [0.26, 0.3, 0.05],
-        );
-      }
+      // A pilaster up each corner, with a carved head.
+      const x = side * (w / 2 - 0.27);
+      b.part(BOX, s.trim, [x, (h + ground) / 2 - 0.2, front + 0.08], [0.5, h - ground - 0.6, 0.18]);
+      b.part(BOX, s.trim, [x, h - 0.85, front + 0.12], [0.66, 0.3, 0.3]);
+      b.part(BOX, s.trim, [x, ground + 0.4, front + 0.12], [0.66, 0.3, 0.3]);
     }
 
-    // Tall lit windows down both sides.
+    // The middle bay: the doorway below, and over the marquee a tall window.
+    const tall = Math.min(3.4, h - 7.3);
+    const sill = ground + 0.7;
+    pierced(b, s.base, [0, 0, front], 6.4, ground, deep, [{ x: 0, y: 0.5, w: 2.6, h: 2 }]);
+    b.within([0, ground, 0], 0, () =>
+      pierced(b, s.wall, [0, 0, front], 6.4, h - ground + 0.2, deep, [
+        { x: 0, y: sill - ground, w: 2.2, h: tall },
+      ]),
+    );
+    doorway(b, [0, 0.5, front + 0.12], 2.6, 2, deep - 0.12, s, hidden);
+    archedWindow(b, [0, sill, bay], 2.2, tall, {
+      stone: s,
+      glass,
+      across: 4,
+      down: Math.max(2, Math.round(tall / 0.8)),
+      recess: 0.55,
+      flowers: !hidden,
+    });
+    // On a tall front there is room for a round window over it.
+    const spare = h - 0.75 - (sill + tall + 1.1 + 0.3);
+    if (spare > 1.2) medallion(b, [0, sill + tall + 1.4 + spare / 2, bay + 0.05], 0.62);
+
+    // Giant columns either side, carrying the moulding under the pediment.
+    for (const x of paired ? [-2.85, -2.1, 2.1, 2.85] : [-2.45, 2.45]) {
+      b.part(BOX, s.trim, [x, 0.75, bay + 0.32], [0.8, 0.5, 0.8]);
+      flutedColumn(b, [x, 1, bay + 0.32], h - 0.95, paired ? 0.26 : 0.32, s);
+    }
+    b.part(BOX, s.trim, [0, h + 0.2, bay + 0.2], [6.5, 0.32, 0.9]);
+    cornice(b, s.trim, [0, h + 0.3, bay + 0.3], 6.4, 0.55, 0.4);
+    pediment(b, [0, h + 0.8, front + 0.35], 7.2, round ? 2.6 : 2.2, round, s);
+
+    // The marquee: an iron frame with amber glass, a fringe of ironwork and two globes. The
+    // name's painted lettering is drawn by NameBoards.
+    const [bw, bh] = boardSize(lot.label);
+    b.part(BOX, F.iron, [0, 4.05, bay + 1.15], [4.4, 0.1, 2.3]);
+    b.part(BOX, hidden ? F.frost : F.glassHigh, [0, 3.98, bay + 1.15], [4.2, 0.05, 2.1]);
+    for (let x = -1.8; x <= 1.81; x += 0.6)
+      b.part(BOX, F.iron, [x, 3.95, bay + 1.15], [0.05, 0.05, 2.2]);
+    b.part(BOX, F.iron, [0, MARQUEE.y, bay + 2.3], [bw + 0.3, bh + 0.2, 0.12]);
+    for (const k of [-1, 1]) {
+      b.part(BOX, F.ironwork, [k * 2.2, 3.82, bay + 1.15], [0.03, 0.4, 2.3]);
+      b.part(BOX, F.iron, [k * 2, 4.8, bay + 1.2], [0.06, 1.4, 0.06], [0.9, 0, 0]);
+      b.part(BALL_GLOW, hidden ? F.frost : F.lamp, [k * 2.2, 3.72, bay + 2.25], [0.3, 0.36, 0.3]);
+      b.part(BLOB, F.gold, [k * 2.2, 4.2, bay + 2.3], [0.13, 0.2, 0.13]);
+    }
+
+    // The wings. Below: an arched window and a concert poster. Above: a banner, and a
+    // window with a balcony of ironwork and flowers.
+    const room = h - ground - 1.5;
+    for (const k of [-1, 1]) {
+      archedWindow(b, [k * 5.55, 1.1, front + 0.1], 1.6, 1.9, { stone: s, glass, across: 3 });
+      if (hidden) b.part(BOX, F.frost, [k * 3.9, 2.4, front + 0.13], [0.95, 1.5, 0.06]);
+      else {
+        poster(b, [k * 3.9, 2.4, front + 0.1], 1, 1.6, cloth === CLOTHS[0] ? "#345198" : "#84233b");
+        const drop = Math.min(4.2, room + 0.3);
+        clefBanner(
+          b,
+          [k * 4.12, ground + 0.75 + (room + drop) / 2, front + 0.06],
+          1.15,
+          drop,
+          cloth,
+        );
+      }
+      const high = Math.min(2.4, room - 1.35);
+      archedWindow(b, [k * 5.6, ground + 0.75, front], 1.2, high, {
+        stone: s,
+        glass,
+        sill: false,
+        down: Math.max(2, Math.round(high / 0.7)),
+      });
+      b.part(BOX, s.trim, [k * 5.6, ground + 0.58, front + 0.42], [1.9, 0.16, 0.8]);
+      b.part(BOX, F.ironwork, [k * 5.6, ground + 0.98, front + 0.8], [1.86, 0.66, 0.03]);
+      for (const e of [-1, 1])
+        b.part(
+          BOX,
+          F.ironwork,
+          [k * 5.6 + e * 0.93, ground + 0.98, front + 0.42],
+          [0.03, 0.66, 0.76],
+        );
+      if (!hidden) flowerBox(b, [k * 5.6, ground + 0.86, front + 0.98], 1.7);
+    }
+
+    // Tall windows down both sides.
     for (const side of [-1, 1])
       b.within([side * (w / 2), 0, 0], (side * Math.PI) / 2, () => {
-        for (const z of [-3.4, 0, 3.4]) {
-          arched(b, glass, z, 1, 0.06, 1.6, 2.4);
-          arched(b, glass, z, ground + 0.6, 0.06, 1.6, h - ground - 2.6);
+        for (const z of [-3.6, 0, 3.6]) {
+          archedWindow(b, [z, 1.1, 0.1], 1.6, 1.9, { stone: s, glass, across: 3 });
+          archedWindow(b, [z, ground + 0.75, 0], 1.2, Math.min(2.4, room - 1.35), {
+            stone: s,
+            glass,
+          });
         }
       });
 
-    // Gilded figures on the corners of the roofline.
-    for (const x of [-w / 2 + 0.4, w / 2 - 0.4]) {
-      b.part(BOX, trim, [x, h + 0.75, front - 0.2], [0.9, 0.9, 0.9]);
-      b.part(BLOB, M.gold, [x, h + 1.7, front - 0.2], [0.4, 0.75, 0.35]);
+    // Along the roof: a balustrade with gold vases at its ends, a mansard of slate with
+    // round-headed dormers, and a crest of ironwork.
+    for (const k of [-1, 1]) {
+      balustrade(b, s.trim, [k * 5.1, h + 0.35, front + 0.25], 3.6);
+      vase(b, [k * (w / 2 + 0.05), h + 1.25, front + 0.25], 0.95);
+      b.within([k * (w / 2 + 0.25), h + 0.35, 0], (k * Math.PI) / 2, () =>
+        balustrade(b, s.trim, [0, 0, 0], d),
+      );
+      b.within([k * 4.7, h + 0.7, front - 0.9], 0, () => {
+        b.part(BOX, s.trim, [0, 0.8, -0.5], [1.3, 1.6, 1.2]);
+        archedWindow(b, [0, 0.35, 0.1], 0.7, 0.75, { stone: s, glass, down: 2, sill: false });
+        b.part(DISC, F.roof, [0, 1.55, -0.5], [1.4, 0.7, 1.3]);
+      });
+    }
+    b.part(ROOF, F.roof, [0, h + 1.85, 0], [w * 0.98, 3, d * 0.98]);
+    const [rw, rd] = [w * 0.69, d * 0.69];
+    b.part(BOX, F.iron, [0, h + 3.38, 0], [rw + 0.1, 0.08, rd + 0.1]);
+    for (const k of [-1, 1]) {
+      b.part(BOX, F.ironwork, [0, h + 3.7, (k * rd) / 2], [rw, 0.6, 0.03]);
+      b.part(BOX, F.ironwork, [(k * rw) / 2, h + 3.7, 0], [0.03, 0.6, rd]);
+    }
+    if (domed) dome(b, [0, h + 3.2, -0.6], 2.7, s, glass);
+
+    // Steps up to the doors, with a red carpet edged in gold that runs out to the square,
+    // and a clipped tree in an urn on either side.
+    [0.17, 0.34, 0.5].forEach((top, i) => {
+      const z = bay + 1.75 - i * 0.6;
+      b.part(BOX, s.trim, [0, top / 2, z], [7.8 - i * 0.4, top, 0.62]);
+      if (hidden) return;
+      b.part(BOX, F.carpetEdge, [0, top / 2 + 0.012, z + 0.006], [2, top, 0.62]);
+      b.part(BOX, F.carpet, [0, top / 2 + 0.024, z + 0.012], [1.8, top, 0.62]);
+    });
+    if (!hidden) {
+      const out = onStreet ? 0.8 : 3.4;
+      b.part(BOX, F.carpetEdge, [0, 0.05, bay + 2.06 + out / 2], [2, 0.03, out]);
+      b.part(BOX, F.carpet, [0, 0.055, bay + 2.06 + out / 2 - 0.05], [1.8, 0.035, out]);
+      if (!onStreet) for (const k of [-1, 1]) topiary(b, [k * 4.6, 0.04, bay + 1.5], s, 1.7);
     }
 
-    // A mansard with round dormers, and on some bigger halls a small ribbed dome.
-    b.part(ROOF, M.slate, [0, h + 1.8, 0], [w * 1.02, 3, d * 1.02]);
-    for (const x of [-4.6, 4.6]) {
-      b.part(BOX, wall, [x, h + 1.6, front - 1.4], [1.2, 1.3, 1.2]);
-      b.part(DISC, glass, [x, h + 1.6, front - 0.78], [0.7, 0.7, 0.06]);
-      b.part(BOX, M.slate, [x, h + 2.35, front - 1.4], [1.5, 0.3, 1.5]);
-    }
-    if (dome) {
-      b.part(CYL, wall, [0, h + 3.8, -1], [5.2, 1.6, 5.2]);
-      b.part(DOME, M.slate, [0, h + 4.6, -1], [2.6, 3, 2.6]);
-      b.part(CYL, M.gold, [0, h + 7.8, -1], [0.5, 0.9, 0.5]);
-      b.part(BLOB, M.gold, [0, h + 8.4, -1], [0.3, 0.4, 0.3]);
-    }
-
-    // Steps up to the doors, the width of the middle bay.
-    [0.17, 0.34, 0.5].forEach((top, i) =>
-      b.part(BOX, trim, [0, top / 2, bay + 1.75 - i * 0.6], [7.6 - i * 0.4, top, 0.6]),
-    );
-
-    weather(b, lot.weather, h + (dome ? 11 : 7));
+    weather(b, lot.weather, h + (domed ? 11 : 7));
   });
 }
+
+/** The stone of the public works: bridges, the bandstand, the Conservatoire. */
+const STONE = STONES[0] as Stone;
+
+/** One of a list, by a number from 0 to 1. */
+const pick = <T,>(list: readonly [T, ...T[]] | readonly T[], r: number): T =>
+  list[Math.floor(r * list.length)] as T;
 
 function hall(b: Batch) {
   // The concert hall at the end of the boulevard, facing the square, and the brightest
   // thing in the scene. Inspired by Paris opera houses, not a replica.
   const [hx, hz] = onBoulevard(HALL_DISTANCE, 0);
+  const s = STONE;
   b.within([hx, 0, hz], Math.atan2(-hx, -hz), () => {
     // Wings: a stone arcade below, tall windows above, a cornice with statues, a mansard.
-    b.part(BOX, M.hallWall, [0, 11, 0], [52, 22, 22]);
-    b.part(BOX, M.sand, [0, 3.75, 0], [52.4, 7.5, 22.4]);
-    b.part(BOX, M.sand, [0, 22.4, 0], [53, 0.8, 23]);
-    b.part(ROOF, M.slate, [0, 25.3, 0], [52.6, 5, 22.6]);
-    for (const x of [-24.5, -21, -17.5, 17.5, 21, 24.5]) {
-      arched(b, M.hallWindow, x, 1, 11.26, 2, 4);
-      arched(b, M.window, x, 9, 11.06, 2, 6);
-      b.part(BOX, M.window, [x, 19.5, 11.06], [1.4, 1.6, 0.1]);
-    }
-    for (const x of [-25.6, -22.75, -19.25, -15.75, 15.75, 19.25, 22.75, 25.6]) {
-      b.part(BOX, M.sand, [x, 23.3, 10.9], [1, 1, 1]);
-      b.part(CYL, M.bronze, [x, 24.8, 10.9], [0.7, 2, 0.7]);
-      b.part(BLOB, M.bronze, [x, 26.1, 10.9], [0.4, 0.45, 0.4]);
-    }
-    // Treble-clef banners on the wings, either side of the pavilion.
-    for (const x of [-14.2, 14.2]) {
-      b.part(BOX, M.awning, [x, 15, 11.2], [2.2, 10, 0.15]);
-      b.part(BOX, M.gold, [x, 16, 11.3], [0.35, 4, 0.08]);
-      b.part(BLOB, M.gold, [x, 14.4, 11.3], [0.8, 0.8, 0.12]);
-      b.part(BLOB, M.gold, [x, 17.6, 11.3], [0.5, 0.6, 0.1]);
+    b.part(BOX, s.wall, [0, 11, 0], [52, 22, 22]);
+    b.part(BOX, s.base, [0, 3.75, 0], [52.4, 7.5, 22.4]);
+    b.part(BOX, s.trim, [0, 7.6, 0], [53, 0.5, 23]);
+    b.part(BOX, s.trim, [0, 22.4, 0], [53, 0.8, 23]);
+    b.part(ROOF, F.roof, [0, 25.3, 0], [52.6, 5, 22.6]);
+    for (const k of [-1, 1]) {
+      cornice(b, s.trim, [k * 19, 20.9, 11], 14, 1.3, 0.9);
+      balustrade(b, s.trim, [k * 19, 22.8, 11.1], 14);
+      for (const x of [17.5, 21, 24.5]) {
+        archedWindow(b, [k * x, 1.2, 11.2], 2, 3.6, { stone: s, across: 2, down: 3 });
+        archedWindow(b, [k * x, 9, 11], 2, 6, { stone: s, across: 2, down: 5, flowers: true });
+        b.part(BOX, F.ironwork, [k * x, 9.3, 11.8], [2.8, 0.9, 0.04]);
+        b.part(BOX, s.trim, [k * x, 8.75, 11.4], [3, 0.24, 0.9]);
+        medallion(b, [k * x, 18.7, 11.05], 0.85);
+      }
+      for (const x of [15.75, 19.25, 22.75, 25.6]) {
+        b.part(BOX, s.trim, [k * x, 14.4, 11.1], [0.7, 13, 0.3]);
+        b.part(BOX, s.trim, [k * x, 23.5, 10.9], [1, 1.6, 1]);
+        vase(b, [k * x, 24.3, 10.9], 1.9);
+      }
+      // Treble-clef banners on the wings, either side of the pavilion.
+      clefBanner(b, [k * 14, 19.8, 11.3], 2.3, 9.6);
     }
 
-    // The central pavilion: five lit entrances, three tall arched windows between columns,
-    // a gilded plaque and gilded groups on its corners.
-    b.part(BOX, M.hallWall, [0, 14, 9], [24, 28, 8]);
-    b.part(BOX, M.sand, [0, 28.4, 9], [25, 0.8, 8.6]);
-    for (const x of [-8, -4, 0, 4, 8]) arched(b, M.hallWindow, x, 2, 13.06, 2.4, 4);
-    for (const x of [-6, 0, 6]) arched(b, M.hallWindow, x, 9, 13.06, 3.6, 11);
-    for (const x of [-9.5, -3, 3, 9.5]) {
-      b.part(CYL, M.sand, [x, 14.5, 13.6], [1, 15, 1]);
-      b.part(BOX, M.sand, [x, 22.3, 13.6], [1.6, 0.6, 1.6]);
+    // The central pavilion: five lit entrances, three tall arched windows between paired
+    // columns, and a round pediment with a clef on it.
+    b.part(BOX, s.wall, [0, 14, 9], [24, 28, 8]);
+    b.part(BOX, s.base, [0, 4, 9], [24.3, 7.5, 8.3]);
+    b.part(BOX, s.trim, [0, 7.8, 9], [25, 0.5, 9.4]);
+    b.part(BOX, s.trim, [0, 28.4, 9], [25, 0.8, 8.6]);
+    for (const x of [-8, -4, 0, 4, 8])
+      archedWindow(b, [x, 2, 13.2], 2.4, 3.3, {
+        stone: s,
+        glass: F.foyer,
+        across: 2,
+        down: 3,
+        sill: false,
+      });
+    for (const x of [-6, 0, 6]) {
+      archedWindow(b, [x, 9, 13], 3.4, 9, { stone: s, across: 4, down: 7, flowers: true });
+      b.part(BOX, F.ironwork, [x, 9.2, 14], [4, 1, 0.04]);
     }
-    b.part(BOX, M.sand, [0, 23.1, 13.3], [24, 1, 1.4]);
-    b.part(BOX, M.gold, [0, 25.3, 13.1], [7, 1.4, 0.1]);
-    for (const x of [-11, 11]) {
-      b.part(BOX, M.sand, [x, 29.3, 11.5], [1.4, 1, 1.4]);
-      b.part(BLOB, M.gold, [x, 30.9, 11.5], [1, 1.6, 0.9]);
+    for (const x of [-10.2, -9, -3.6, -2.4, 2.4, 3.6, 9, 10.2]) {
+      b.part(BOX, s.trim, [x, 8.35, 13.7], [1.15, 0.7, 1.15]);
+      flutedColumn(b, [x, 8.7, 13.7], 13.6, 0.5, s);
+    }
+    b.part(BOX, s.trim, [0, 22.8, 13.3], [24, 1, 1.6]);
+    cornice(b, s.trim, [0, 23.3, 13.7], 24, 1.3, 0.8);
+    pediment(b, [0, 24.6, 12.9], 14, 5.4, true, s);
+    for (const k of [-1, 1]) {
+      balustrade(b, s.trim, [k * 9.7, 24.6, 13.8], 4.6);
+      vase(b, [k * 11.6, 25.5, 13.8], 2.4);
     }
 
     // A drum with a ring of windows, the ribbed dome, and a gilded lantern.
-    b.part(CYL, M.hallWall, [0, 30.5, 0], [22, 6, 22]);
+    b.part(CYL, s.wall, [0, 30.5, 0], [22, 6, 22]);
     for (let deg = -60; deg <= 60; deg += 20)
       b.within([0, 0, 0], (deg * Math.PI) / 180, () =>
-        b.part(BOX, M.window, [0, 30.5, 11.05], [1.4, 3, 0.1]),
+        archedWindow(b, [0, 29, 11.02], 1.6, 2.2, { stone: s, down: 4 }),
       );
-    b.part(DOME, M.slate, [0, 33.5, 0], [11, 11, 11]);
+    b.part(DOME, F.roof, [0, 33.5, 0], [11, 11, 11]);
     for (let i = 0; i < 8; i++)
       b.within([0, 33.5, 0], ((i + 0.5) / 8) * Math.PI * 2, () => {
         // Three straight pieces follow the curve; each is tilted to lie along it.
@@ -2123,24 +2173,26 @@ function hall(b: Batch) {
           const t = (deg * Math.PI) / 180;
           b.part(
             BOX,
-            M.rib,
+            F.gold,
             [0, 11.1 * Math.sin(t), 11.1 * Math.cos(t)],
             [0.5, 5.2, 0.35],
             [-t, 0, 0],
           );
         }
       });
-    b.part(CYL, M.hallWall, [0, 45.5, 0], [3, 3, 3]);
+    b.part(CYL, s.wall, [0, 45.5, 0], [3, 3, 3]);
     b.part(DOME, M.gold, [0, 47, 0], [1.6, 1.8, 1.6]);
     b.part(CYL, M.gold, [0, 49.5, 0], [0.4, 2.6, 0.4]);
+    b.part(CYL, s.trim, [0, 33.6, 0], [23.2, 0.7, 23.2]);
 
     // Wide steps with the red carpet up the middle, and two lamps.
     for (let i = 0; i < 4; i++) {
       const depth = 1.6 * (4 - i);
-      b.part(BOX, M.stone, [0, 0.25 + i * 0.5, 13 + depth / 2], [32 - i * 3, 0.5, depth]);
-      b.part(BOX, M.awning, [0, (i + 1) * 0.5 + 0.02, 13 + depth - 0.8], [3.4, 0.04, 1.6]);
+      b.part(BOX, s.trim, [0, 0.25 + i * 0.5, 13 + depth / 2], [32 - i * 3, 0.5, depth]);
+      b.part(BOX, F.carpetEdge, [0, 0.27 + i * 0.5, 13.01 + depth / 2], [3.7, 0.5, depth]);
+      b.part(BOX, F.carpet, [0, 0.29 + i * 0.5, 13.03 + depth / 2], [3.3, 0.5, depth]);
     }
-    b.part(BOX, M.awning, [0, 0.05, 21], [3.4, 0.02, 3.2]);
+    b.part(BOX, F.carpet, [0, 0.05, 21], [3.4, 0.02, 3.2]);
     lamp(b, [-16, 0, 18]);
     lamp(b, [16, 0, 18]);
   });
@@ -2170,7 +2222,7 @@ function boulevard(b: Batch) {
     }
   }
   for (const side of [-1, 1]) {
-    // People on both pavements, and a lane of cars each way.
+    // People on both pavements; the cars are in lanes.ts.
     for (let k = 0; k < 3; k++)
       b.walkers.push(
         walk(
@@ -2179,10 +2231,6 @@ function boulevard(b: Batch) {
           side * 10 + k,
         ),
       );
-    const lane = (from: number, to: number) =>
-      [onBoulevard(from, side * 2), onBoulevard(to, side * 2)] as const;
-    const [p, q] = side > 0 ? lane(RING_ROAD[1], BOULEVARD_END) : lane(BOULEVARD_END, RING_ROAD[1]);
-    for (let k = 0; k < 2; k++) b.cars.push(drive(p, q, side * 4 + k));
   }
 }
 
@@ -2194,17 +2242,6 @@ function walk(from: XZ, to: XZ, seed: number): Route {
     speed: 0.9 + rand(seed, 30) * 0.5,
     start: rand(seed, 31) * 2,
     colour: Math.floor(rand(seed, 32) * 64),
-  };
-}
-
-/** A car on a lane, at town speed, from a seed. */
-function drive(from: XZ, to: XZ, seed: number): Route {
-  return {
-    from,
-    to,
-    speed: 5 + rand(seed, 33) * 3,
-    start: rand(seed, 34),
-    colour: Math.floor(rand(seed, 35) * 64),
   };
 }
 
@@ -2264,9 +2301,10 @@ function canal(b: Batch) {
     for (const side of [-1, 1]) {
       const off = side * (CANAL_HALF_WIDTH + 0.3);
       const shift = (p: [number, number]) => [p[0] + nx * off, p[1] + nz * off] as const;
-      strip(b, M.stone, shift(a), shift(c), 0.6, 0.4, 0.8);
+      strip(b, STONE.base, shift(a), shift(c), 0.6, 0.36, 0.72);
+      strip(b, STONE.trim, shift(a), shift(c), 0.76, 0.76, 0.1);
       // An iron railing along the top of each quay wall.
-      strip(b, M.iron, shift(a), shift(c), 0.1, 1.2, 0.08);
+      strip(b, F.ironwork, shift(a), shift(c), 0.04, 1.02, 0.42);
     }
     // Water fills the joint between two pieces, so a bend shows no gap.
     if (i > 0)
@@ -2282,19 +2320,17 @@ function canal(b: Batch) {
       // A stone arch: the deck over the water, ramps down to both quays, piers on the
       // banks, a dark opening above the water, and a balustrade with a lamp at each end.
       const span = CANAL_HALF_WIDTH * 2 + 3;
-      b.part(BOX, M.stone, [0, 2, 0], [7, 0.7, span]);
-      b.part(BOX, M.sand, [0, 2.4, 0], [7.2, 0.15, span + 0.2]);
+      b.part(BOX, STONE.base, [0, 2, 0], [7, 0.7, span]);
+      b.part(BOX, M.paving, [0, 2.4, 0], [6.6, 0.15, span + 0.2]);
       for (const end of [-1, 1]) {
-        b.part(BOX, M.stone, [0, 1.1, end * (span / 2 + 2)], [7, 0.5, 4.6], [end * 0.42, 0, 0]);
-        b.part(BOX, M.stone, [0, 0.9, end * (CANAL_HALF_WIDTH + 0.6)], [7.2, 1.8, 1.6]);
+        b.part(BOX, M.paving, [0, 1.1, end * (span / 2 + 2)], [7, 0.5, 4.6], [end * 0.42, 0, 0]);
+        b.part(BOX, STONE.base, [0, 0.9, end * (CANAL_HALF_WIDTH + 0.6)], [7.2, 1.8, 1.6]);
         for (const x of [-3.3, 3.3]) lamp(b, [x, 2.35, end * (span / 2 - 0.4)]);
       }
       b.part(ARCH, M.arch, [0, -1.8, 0], [3.9, 7.1, 3.9], [0, Math.PI / 2, Math.PI / 2]);
       for (const x of [-3.3, 3.3]) {
-        b.part(BOX, M.sand, [x, 3.35, 0], [0.35, 0.15, span]);
-        b.part(BOX, M.stone, [x, 2.55, 0], [0.4, 0.2, span]);
-        for (let z = -span / 2 + 0.3; z <= span / 2 - 0.3; z += 0.55)
-          b.part(BOX, M.cream, [x, 2.95, z], [0.18, 0.65, 0.18]);
+        b.part(BOX, STONE.trim, [x, 2.45, 0], [0.5, 0.24, span]);
+        b.within([x, 2.52, 0], Math.PI / 2, () => balustrade(b, STONE.trim, [0, 0, 0], span));
       }
     });
   }
@@ -2387,7 +2423,7 @@ function quays(b: Batch, i: number) {
     kiosk(b, [kx, 0, kz], facingWater);
   }
 
-  // People strolling both banks and the pavement; cars both ways on the quay road.
+  // People strolling both banks and the pavement; the cars on the quay road are in lanes.ts.
   // Promenade lanes by the railing and under the trees, leaving the middle, where the
   // visitor stands, clear.
   [1.1, 2, 4.8].forEach((lane, k) =>
@@ -2494,8 +2530,6 @@ function quays(b: Batch, i: number) {
     const [x, z] = at(br.t * length + 2.2, rt + 0.7);
     b.person("waiting", [x, 0, z], facingWater, 2);
   }
-  b.cars.push(drive(at(-3, rf + 1.8), at(length + 3, rf + 1.8), i * 20 + 11));
-  b.cars.push(drive(at(length + 3, rt - 1.8), at(-3, rt - 1.8), i * 20 + 12));
 }
 
 /** A barge moored by the far quay, lit for the evening, lying along the water. */
@@ -2513,20 +2547,38 @@ function boat(b: Batch, [x, z]: XZ, along: XZ) {
   });
 }
 
-/** A tapering four-sided section, for the tower: 0.5 across at the base, half that on top. */
-const TAPER = new CylinderGeometry(0.25, 0.5, 1, 4, 1).rotateY(Math.PI / 4);
-
-/** An iron tower on the far skyline, as in the owner's references: a hazy silhouette. */
+/**
+ * An iron tower on the far skyline, in the spirit of the owner's sunset reference but an
+ * invented one (PLAN 8: no real landmarks): three braced stages, the lowest on four legs
+ * with an arch under each face, two lamplit galleries, and a glass lantern under a small
+ * onion dome with a gold orb and a needle on top.
+ */
 function tower(b: Batch, at: V3) {
   b.within(at, 0, () => {
-    b.part(TAPER, M.tower, [0, 20, 0], [52, 40, 52]);
-    b.part(BOX, M.tower, [0, 41, 0], [24, 2.4, 24]);
-    b.part(TAPER, M.tower, [0, 63, 0], [26, 42, 26]);
-    b.part(BOX, M.tower, [0, 85, 0], [12, 2, 12]);
-    b.part(TAPER, M.tower, [0, 103, 0], [11, 34, 11]);
-    b.part(BOX, M.tower, [0, 120.5, 0], [3, 2, 3]);
-    b.part(CYL, M.tower, [0, 127, 0], [0.8, 11, 0.8]);
-    for (const y of [42.5, 86.5, 122]) b.part(BOX, M.lamp, [0, y, 0], [1.4, 1.2, 1.4]);
+    b.part(TAPER, M.towerBase, [0, 18, 0], [58, 36, 58]);
+    b.part(BOX, M.tower, [0, 37, 0], [33, 2.6, 33]);
+    b.part(TAPER, M.tower, [0, 59, 0], [30, 42, 30]);
+    b.part(BOX, M.tower, [0, 81, 0], [17, 2.2, 17]);
+    b.part(TAPER, M.tower, [0, 99, 0], [15, 34, 15]);
+    // Lamps along both galleries.
+    for (const [y, w] of [
+      [38.6, 15.5],
+      [82.3, 7.8],
+    ] as const)
+      for (let i = -3; i <= 3; i++)
+        for (const [x, z] of [
+          [i * (w / 3.5), w],
+          [i * (w / 3.5), -w],
+          [w, i * (w / 3.5)],
+          [-w, i * (w / 3.5)],
+        ] as const)
+          b.part(BOX, M.lamp, [x, y, z], [0.9, 0.9, 0.9]);
+    // The lantern, its dome, the orb and the needle.
+    b.part(OCTA, M.lamp, [0, 118.5, 0], [4.4, 4, 4.4]);
+    b.part(OCTA, M.tower, [0, 116.2, 0], [5.6, 0.8, 5.6]);
+    b.part(DOME, M.tower, [0, 120.4, 0], [2.6, 3.4, 2.6]);
+    b.part(BALL_GLOW, M.lamp, [0, 124.2, 0], [1.6, 1.6, 1.6]);
+    b.part(SPIRE, M.tower, [0, 129, 0], [0.9, 8, 0.9]);
   });
 }
 
@@ -2686,14 +2738,16 @@ function FingerBoards({ lots }: { lots: readonly Lot[] }) {
 
 /** A table with a chair either side; some chairs taken, by seed. */
 function tableSet(b: Batch, x: number, z: number, seed: number, cloth = false) {
-  bistroTable(b, x, z);
-  if (cloth) {
-    b.part(CYL, hex("#fffffe"), [x, 0.77, z], [0.78, 0.04, 0.78]);
-    b.part(BALL_GLOW, hex("#ffe08a", 0.5), [x, 0.88, z], [0.06, 0.08, 0.06]);
-  } else {
-    b.part(CYL, hex("#fffffe"), [x - 0.18, 0.8, z + 0.1], [0.08, 0.08, 0.08]);
-    b.part(CYL, hex("#fce3ba"), [x + 0.15, 0.79, z - 0.12], [0.07, 0.1, 0.07]);
-  }
+  b.thing("small", [x, 0, z], 0.4, 0.8, () => {
+    bistroTable(b, x, z);
+    if (cloth) {
+      b.part(CYL, hex("#fffffe"), [x, 0.77, z], [0.78, 0.04, 0.78]);
+      b.part(BALL_GLOW, hex("#ffe08a", 0.5), [x, 0.88, z], [0.06, 0.08, 0.06]);
+    } else {
+      b.part(CYL, hex("#fffffe"), [x - 0.18, 0.8, z + 0.1], [0.08, 0.08, 0.08]);
+      b.part(CYL, hex("#fce3ba"), [x + 0.15, 0.79, z - 0.12], [0.07, 0.1, 0.07]);
+    }
+  });
   for (const side of [-1, 1]) {
     bistroChair(b, x + side * 0.62, z, (-side * Math.PI) / 2, (seed + side) % 2 === 0);
     const k = seed * 2 + (side > 0 ? 1 : 0);
@@ -2721,81 +2775,90 @@ function marketStall(b: Batch, at: V3, rotY: number, goods: Goods, seed: number)
     (["#ae3b41", "#2f3271", "#34502e", "#e69b41"] as const)[seed % 4] ?? "#ae3b41",
   );
   const cream = hex("#fce3ba");
-  b.within(at, rotY, () => {
-    b.post([0, 0, 0.2], 2.4, 2.4);
-    for (const x of [-1.1, 1.1])
-      for (const z of [-0.6, 0.9]) b.part(CYL, M.iron, [x, 1.15, z], [0.06, 2.3, 0.06]);
-    for (let i = 0; i < 6; i++) {
-      const x = -1.15 + 0.46 * (i + 0.5);
-      const mat = i % 2 ? cream : stripe;
-      b.part(BOX, mat, [x, 2.36, 0.15], [0.46, 0.06, 1.9], [0.2, 0, 0]);
-      b.part(BOX, mat, [x, 2.06, 1.1], [0.46, 0.3, 0.04]);
-    }
-    b.part(BOX, hex("#934e30"), [0, 0.42, 0.45], [2.2, 0.84, 0.6]);
-    b.part(BOX, hex("#6e3c2f"), [0, 0.88, 0.45], [2.3, 0.06, 0.72]);
-    for (let c = 0; c < 4; c++) {
-      const x = -0.8 + c * 0.53;
-      b.part(BOX, hex("#a47926"), [x, 0.98, 0.5], [0.46, 0.14, 0.5], [0.25, 0, 0]);
-      for (let k = 0; k < 6; k++) {
-        const px = x - 0.14 + (k % 3) * 0.14;
-        const pz = 0.4 + Math.floor(k / 3) * 0.2;
-        const py = 1.06 + Math.floor(k / 3) * 0.05;
-        if (goods === "fruit")
-          b.part(
-            BALL_GLOW,
-            hex((["#ae3b41", "#e69b41", "#8aa84a", "#ffe08a"] as const)[c] ?? "#ae3b41"),
-            [px, py, pz],
-            [0.12, 0.12, 0.12],
-          );
-        else if (goods === "flowers")
-          b.part(
-            BLOB,
-            hex((["#f2a6c4", "#ffe08a", "#ee628e", "#fffffe"] as const)[c] ?? "#f2a6c4"),
-            [px, py + 0.08, pz],
-            [0.09, 0.09, 0.09],
-          );
-        else if (goods === "bread")
-          b.part(BLOB, hex(k % 2 ? "#c88843" : "#e69b41"), [px, py, pz], [0.11, 0.07, 0.08]);
-        else b.part(CYL, hex(k % 2 ? "#fce3ba" : "#ffe08a"), [px, py, pz], [0.13, 0.07, 0.13]);
+  b.thing("stall", at, 1.3, 2.4, () =>
+    b.within(at, rotY, () => {
+      b.post([0, 0, 0.2], 2.4, 2.4);
+      for (const x of [-1.1, 1.1])
+        for (const z of [-0.6, 0.9]) b.part(CYL, M.iron, [x, 1.15, z], [0.06, 2.3, 0.06]);
+      for (let i = 0; i < 6; i++) {
+        const x = -1.15 + 0.46 * (i + 0.5);
+        const mat = i % 2 ? cream : stripe;
+        b.part(BOX, mat, [x, 2.36, 0.15], [0.46, 0.06, 1.9], [0.2, 0, 0]);
+        b.part(BOX, mat, [x, 2.06, 1.1], [0.46, 0.3, 0.04]);
       }
-    }
-    if (goods === "flowers")
-      for (const x of [-1.4, 1.4]) bucket(b, x, 0, 1.0, x < 0 ? "#f2a6c4" : "#ffe08a");
-    b.person(seed % 3 === 0 ? "vendor" : sceneName("stand", seed * 5 + 1), [0, 0, -0.25], 0, seed);
-    if (rand(seed, 61) < 0.8)
+      b.part(BOX, hex("#934e30"), [0, 0.42, 0.45], [2.2, 0.84, 0.6]);
+      b.part(BOX, hex("#6e3c2f"), [0, 0.88, 0.45], [2.3, 0.06, 0.72]);
+      for (let c = 0; c < 4; c++) {
+        const x = -0.8 + c * 0.53;
+        b.part(BOX, hex("#a47926"), [x, 0.98, 0.5], [0.46, 0.14, 0.5], [0.25, 0, 0]);
+        for (let k = 0; k < 6; k++) {
+          const px = x - 0.14 + (k % 3) * 0.14;
+          const pz = 0.4 + Math.floor(k / 3) * 0.2;
+          const py = 1.06 + Math.floor(k / 3) * 0.05;
+          if (goods === "fruit")
+            b.part(
+              BALL_GLOW,
+              hex((["#ae3b41", "#e69b41", "#8aa84a", "#ffe08a"] as const)[c] ?? "#ae3b41"),
+              [px, py, pz],
+              [0.12, 0.12, 0.12],
+            );
+          else if (goods === "flowers")
+            b.part(
+              BLOB,
+              hex((["#f2a6c4", "#ffe08a", "#ee628e", "#fffffe"] as const)[c] ?? "#f2a6c4"),
+              [px, py + 0.08, pz],
+              [0.09, 0.09, 0.09],
+            );
+          else if (goods === "bread")
+            b.part(BLOB, hex(k % 2 ? "#c88843" : "#e69b41"), [px, py, pz], [0.11, 0.07, 0.08]);
+          else b.part(CYL, hex(k % 2 ? "#fce3ba" : "#ffe08a"), [px, py, pz], [0.13, 0.07, 0.13]);
+        }
+      }
+      if (goods === "flowers")
+        for (const x of [-1.4, 1.4]) bucket(b, x, 0, 1.0, x < 0 ? "#f2a6c4" : "#ffe08a");
       b.person(
-        sceneName("browse", seed * 3 + 2),
-        [rand(seed, 62) - 0.5, 0, 1.55],
-        Math.PI,
-        seed + 1,
+        seed % 3 === 0 ? "vendor" : sceneName("stand", seed * 5 + 1),
+        [0, 0, -0.25],
+        0,
+        seed,
       );
-  });
+      if (rand(seed, 61) < 0.8)
+        b.person(
+          sceneName("browse", seed * 3 + 2),
+          [rand(seed, 62) - 0.5, 0, 1.55],
+          Math.PI,
+          seed + 1,
+        );
+    }),
+  );
 }
 
 /** A florist's barrow: two wheels, a handle, buckets of flowers, and its seller. */
 function flowerCart(b: Batch, at: V3, rotY: number, seed: number) {
-  b.within(at, rotY, () => {
-    b.post([0, 0, 0], 1.8, 1.2);
-    b.part(BOX, hex("#934e30"), [0, 0.65, 0], [1.6, 0.12, 0.8]);
-    b.part(BOX, hex("#6e3c2f"), [0, 0.8, 0.4], [1.6, 0.25, 0.04]);
-    b.part(BOX, hex("#6e3c2f"), [0, 0.8, -0.4], [1.6, 0.25, 0.04]);
-    for (const z of [-0.45, 0.45]) {
-      b.part(DISC, hex("#39302d"), [0.3, 0.4, z], [0.75, 0.75, 0.06]);
-      b.part(DISC, hex("#a47926"), [0.3, 0.4, z], [0.55, 0.55, 0.065]);
-    }
-    limb(b, hex("#6e3c2f"), [-0.8, 0.7, 0.3], [-1.4, 0.85, 0.3], 0.05);
-    limb(b, hex("#6e3c2f"), [-0.8, 0.7, -0.3], [-1.4, 0.85, -0.3], 0.05);
-    const colours = ["#f2a6c4", "#ffe08a", "#ee628e", "#fffffe", "#ae3b41", "#c4729a"] as const;
-    for (let k = 0; k < 6; k++)
-      bucket(
-        b,
-        -0.55 + (k % 3) * 0.55,
-        0.7,
-        k < 3 ? -0.2 : 0.2,
-        colours[(k + seed) % 6] ?? "#f2a6c4",
-      );
-    b.person(seed % 2 ? "florist" : sceneName("stand", seed * 11), [0.2, 0, -0.9], 0, seed);
-  });
+  b.thing("stall", at, 1, 1.2, () =>
+    b.within(at, rotY, () => {
+      b.post([0, 0, 0], 1.8, 1.2);
+      b.part(BOX, hex("#934e30"), [0, 0.65, 0], [1.6, 0.12, 0.8]);
+      b.part(BOX, hex("#6e3c2f"), [0, 0.8, 0.4], [1.6, 0.25, 0.04]);
+      b.part(BOX, hex("#6e3c2f"), [0, 0.8, -0.4], [1.6, 0.25, 0.04]);
+      for (const z of [-0.45, 0.45]) {
+        b.part(DISC, hex("#39302d"), [0.3, 0.4, z], [0.75, 0.75, 0.06]);
+        b.part(DISC, hex("#a47926"), [0.3, 0.4, z], [0.55, 0.55, 0.065]);
+      }
+      limb(b, hex("#6e3c2f"), [-0.8, 0.7, 0.3], [-1.4, 0.85, 0.3], 0.05);
+      limb(b, hex("#6e3c2f"), [-0.8, 0.7, -0.3], [-1.4, 0.85, -0.3], 0.05);
+      const colours = ["#f2a6c4", "#ffe08a", "#ee628e", "#fffffe", "#ae3b41", "#c4729a"] as const;
+      for (let k = 0; k < 6; k++)
+        bucket(
+          b,
+          -0.55 + (k % 3) * 0.55,
+          0.7,
+          k < 3 ? -0.2 : 0.2,
+          colours[(k + seed) % 6] ?? "#f2a6c4",
+        );
+      b.person(seed % 2 ? "florist" : sceneName("stand", seed * 11), [0.2, 0, -0.9], 0, seed);
+    }),
+  );
 }
 
 /**
@@ -3142,7 +3205,8 @@ function boulevardLife(b: Batch) {
     b.strolls.push({
       who: "cyclist",
       from: onBoulevard(RING_ROAD[1], side * 3.4),
-      to: onBoulevard(BOULEVARD_END - 2, side * 3.4),
+      // Short of where the cars turn round.
+      to: onBoulevard(BOULEVARD_END - 15, side * 3.4),
       speed: 3.4,
       start: side > 0 ? 0.3 : 1.2,
     });
@@ -3258,7 +3322,8 @@ export function buildPlaza(lots: readonly Lot[], fillers: readonly Filler[]): Ba
       }
   // A few big trees on the open ground between the square and the canal.
   tree(b, [12, 0, 21], 1.2, true);
-  tree(b, [-2, 0, 25], 1.1);
+  // Off to the side of La Diva's memorial (diva/stage.ts), which stands in the open.
+  tree(b, [-14.5, 0, 24.6], 1.1);
   tree(b, [25, 0, 12], 1.2, true);
   canal(b);
   skyline(b);
@@ -3266,28 +3331,8 @@ export function buildPlaza(lots: readonly Lot[], fillers: readonly Filler[]): Ba
   return b;
 }
 
-function Instances({
-  geo,
-  mat,
-  matrices,
-}: {
-  geo: BufferGeometry;
-  mat: Material;
-  matrices: Matrix4[];
-}) {
-  const ref = useRef<InstancedMesh>(null);
-  useLayoutEffect(() => {
-    const mesh = ref.current;
-    if (!mesh) return;
-    matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.computeBoundingSphere();
-  }, [matrices]);
-  return <instancedMesh ref={ref} args={[geo, mat, matrices.length]} />;
-}
-
 /** Where the far tower stands: beyond the city, left of the hall from the opening view. */
-const TOWER: V3 = [40, 0, -300];
+const TOWER: V3 = [30, 0, -200];
 
 /** The fountain's spray: drops placed by their shader (motion.ts). */
 function Spray() {
@@ -3295,17 +3340,18 @@ function Spray() {
     () =>
       new ShaderMaterial({
         vertexShader: SPRAY_VERTEX,
-        fragmentShader: PARTICLE_FRAGMENT,
+        fragmentShader: SPRAY_FRAGMENT,
         uniforms: {
           uTime: clock,
           uCentre: { value: new Vector3(0, 0, 0) },
-          uColour: { value: new Color(PALETTE.lamp) },
-          uBloom: { value: 0.3 },
+          uPale: { value: new Color("#f5e9ec") },
+          uShade: { value: new Color("#96a4cf") },
+          uGold: { value: new Color("#ffe08a") },
         },
       }),
     [],
   );
-  return <instancedMesh args={[DROP, material, 80]} frustumCulled={false} />;
+  return <instancedMesh args={[DROP, material, 1200]} frustumCulled={false} />;
 }
 
 /** Petals falling from every blossom tree: each one's tree and timing are its seed. */
@@ -3338,7 +3384,7 @@ function Petals({ trees }: { trees: readonly V3[] }) {
 
 /**
  * One car as a single shape: parts merged, every vertex tagged with its part
- * (TRAVELLER_VERTEX) so one draw call colours them all.
+ * (CAR_VERTEX) so one draw call colours them all.
  */
 function figure(parts: readonly [part: number, geo: BufferGeometry][]): BufferGeometry {
   const pos: number[] = [];
@@ -3418,20 +3464,6 @@ const colours = (names: readonly PaletteName[]) => names.map((n) => new Color(PA
  * repo's name in the GitHub data. A classified hall's board says only that.
  */
 /** Pixel lettering as a texture, rows flipped for the GPU. */
-function boardTexture(text: string, ink: PaletteName, ground: PaletteName) {
-  const art = nameBoard(text, ink, ground);
-  const rows = new Uint8Array(art.data.length);
-  const stride = art.width * 4;
-  for (let y = 0; y < art.height; y++)
-    rows.set(art.data.subarray(y * stride, (y + 1) * stride), (art.height - 1 - y) * stride);
-  const map = new DataTexture(rows, art.width, art.height, RGBAFormat);
-  map.magFilter = NearestFilter;
-  map.minFilter = NearestFilter;
-  map.colorSpace = SRGBColorSpace;
-  map.needsUpdate = true;
-  return map;
-}
-
 /** The painted names over the shops, in the same pixel lettering as the halls' boards. */
 function ShopSigns({ signs }: { signs: Batch["signs"] }) {
   const boards = useMemo(
@@ -3548,74 +3580,204 @@ function Directories({ lots }: { lots: readonly Lot[] }) {
 /** Trunks and posts the visitor walks round; Plaza fills it once built (CityView reads it). */
 export const obstacles: Solid[] = [];
 
-/** The cars: placed and animated entirely by their shaders. */
-function Traffic({ cars }: { cars: readonly Route[] }) {
-  const meshes = useMemo(() => {
-    const instanced = (
-      shape: BufferGeometry,
-      routes: readonly Route[],
-      trip: (r: Route) => number[],
-    ) => {
-      const geo = shape.clone();
-      const route = new Float32Array(routes.length * 4);
-      const trips = new Float32Array(routes.length * 4);
-      routes.forEach((r, i) => {
-        route.set([r.from[0], r.from[1], r.to[0], r.to[1]], i * 4);
-        trips.set(trip(r), i * 4);
-      });
-      geo.setAttribute("aRoute", new InstancedBufferAttribute(route, 4));
-      geo.setAttribute("aTrip", new InstancedBufferAttribute(trips, 4));
-      return geo;
-    };
-    const carMaterial = () =>
-      new ShaderMaterial({
-        vertexShader: TRAVELLER_VERTEX,
-        fragmentShader: TRAVELLER_FRAGMENT,
-        uniforms: {
-          uTime: clock,
-          uCoats: {
-            value: colours([
-              "cream",
-              "waterLight",
-              "awning",
-              "slateDark",
-              "leafDark",
-              "sand",
-              "skylight",
-              "violet",
-            ]),
+/** Where the street musicians stand and what each plays, for the sounds of the street. */
+export const musicians: Musician[] = [];
+
+/** Where the cars are now, as solid as buildings: nobody walks or rides through one. */
+export const carsNow: Solid[] = [];
+
+/** How far from the visitor a car starts to mind them. */
+const MINDS = 60;
+
+/** The cars, each driven along its lane (ride.ts, lanes.ts) and round the visitor. */
+function Traffic() {
+  const meshes = useMemo(
+    () =>
+      [SMALL_CAR, SEDAN].map((shape) => ({
+        shape,
+        mat: new ShaderMaterial({
+          vertexShader: CAR_VERTEX,
+          fragmentShader: CAR_FRAGMENT,
+          uniforms: {
+            uTime: clock,
+            uCoats: {
+              value: colours([
+                "cream",
+                "waterLight",
+                "awning",
+                "slateDark",
+                "leafDark",
+                "sand",
+                "skylight",
+                "violet",
+              ]),
+            },
+            uParts: { value: colours(["iron", "iron", "skylight", "dark", "lamp", "rose"]) },
           },
-          uParts: { value: colours(["iron", "iron", "skylight", "dark", "lamp", "rose"]) },
-        },
-      });
-    const driving = (r: Route) => [r.speed, r.start, r.colour % 8, 1];
-    return [
-      ...[SMALL_CAR, SEDAN].map((shape, k) => {
-        const mine = cars.filter((_, i) => i % 2 === k);
-        return { geo: instanced(shape, mine, driving), mat: carMaterial(), count: mine.length };
+        }),
+      })),
+    [],
+  );
+  const { fleet, geos } = useMemo(() => {
+    const fleet = LANES.flatMap(({ lane, cars }, l) =>
+      Array.from({ length: cars }, (_, k) => {
+        const seed = l * 40 + k;
+        const s = ((k + rand(seed, 34) * 0.5) / cars) * lane.length;
+        const car: Car = { aside: 0, speed: 6.5, braking: 0 };
+        return {
+          lane,
+          s,
+          car,
+          usual: 6 + rand(seed, 33),
+          seed,
+          steer: 0,
+          kind: seed % 2,
+          trodden: -1,
+        };
       }),
-    ];
-  }, [cars]);
+    );
+    const geos = meshes.map(({ shape }, kind) => {
+      const mine = fleet.filter((c) => c.kind === kind);
+      const geo = shape.clone();
+      const place = new InstancedBufferAttribute(new Float32Array(mine.length * 4), 4);
+      const state = new InstancedBufferAttribute(new Float32Array(mine.length * 3), 3);
+      for (const a of [place, state]) a.setUsage(DynamicDrawUsage);
+      geo.setAttribute("aPlace", place);
+      geo.setAttribute("aState", state);
+      return { geo, mine, place, state };
+    });
+    return { fleet, geos };
+  }, [meshes]);
+  // With ?perf, cityCars() tells where each car is and how it drives.
+  useEffect(() => {
+    if (!new URLSearchParams(location.search).has("perf")) return;
+    Object.assign(window, {
+      cityCars: () =>
+        fleet.map(({ lane, s, car, usual }) => {
+          const p = onLane(lane, s);
+          const [x, z] = [p.x - p.fz * car.aside, p.z + p.fx * car.aside];
+          return { x, z, heading: Math.atan2(p.fx, p.fz), usual, s, limit: p.limit, ...car };
+        }),
+    });
+    return () => void Reflect.deleteProperty(window, "cityCars");
+  }, [fleet]);
+  useEffect(() => () => void carsNow.splice(0), []);
+  const last = useRef<{ x: number; z: number } | null>(null);
+  const time = useRef(clock.value);
+  useFrame(({ camera }) => {
+    // With reduced motion the clock stands still, and so do the cars.
+    const dt = Math.min(clock.value - time.current, 0.1);
+    time.current = clock.value;
+    const { x: ex, z: ez } = camera.position;
+    const { x, z } = visitor;
+    const from = last.current ?? visitor;
+    const [vx, vz] = dt > 0 ? [(x - from.x) / dt, (z - from.z) / dt] : [0, 0];
+    last.current = { x, z };
+    // A jump to a hall's gates is not a speed.
+    const jumped = Math.hypot(vx, vz) > 30;
+    const places = fleet.map((c) => onLane(c.lane, c.s));
+    if (dt > 0)
+      fleet.forEach((c, i) => {
+        const p = places[i];
+        if (!p) return;
+        const { lane, car } = c;
+        let [next, behind, oncoming] = [Infinity, Infinity, Infinity];
+        fleet.forEach((o, k) => {
+          const q = places[k];
+          if (o === c || o.lane !== lane || !q) return;
+          const gap = gapBetween(lane, c.s, o.s);
+          next = Math.min(next, gap > 0 ? gap : gap + lane.length);
+          behind = Math.min(behind, gap < 0 ? -gap : lane.length - gap);
+          if (q.fx * p.fx + q.fz * p.fz > -0.5) return;
+          const [dx, dz] = [q.x - p.x, q.z - p.z];
+          const [ahead, side] = [dx * p.fx + dz * p.fz, dz * p.fx - dx * p.fz];
+          if (ahead > -4 && Math.abs(side) < 6) oncoming = Math.min(oncoming, ahead);
+        });
+        // La Diva: everybody brakes for her shoes, and whoever is too late is under one.
+        for (const [sx, sy, sz] of drama.soles) {
+          const [dx, dz] = [sx - p.x, sz - p.z];
+          const [ahead, side] = [dx * p.fx + dz * p.fz, dz * p.fx - dx * p.fz];
+          if (ahead > -2 && ahead < 26 && Math.abs(side) < 7) next = Math.min(next, ahead);
+          if (sy < 0.5 && Math.abs(ahead) < 3 && Math.abs(side) < 2 && c.trodden < 0) c.trodden = drama.t; // prettier-ignore
+        }
+        const near = Math.hypot(x - p.x, z - p.z) < MINDS;
+        const seen = near ? seenFrom(lane, c.s, x, z) : null;
+        const sight = near
+          ? Array.from({ length: 9 }, (_, k) =>
+              seenFrom(lane, c.s, ex + ((x - ex) * k) / 8, ez + ((z - ez) * k) / 8),
+            )
+          : [];
+        const was = car.aside;
+        const visitorSpeed = seen && !jumped ? vx * seen.fx + vz * seen.fz : 0;
+        const road = { visitor: seen, sight, visitorSpeed, next, oncoming, limit: p.limit };
+        driveOn(car, evenPace(c.usual, next, behind), road, dt);
+        if (c.trodden >= 0) car.speed = 0;
+        c.s = (c.s + car.speed * dt) % lane.length;
+        c.steer = Math.max(-0.45, Math.min(0.45, (car.aside - was) / dt / Math.max(3, car.speed)));
+      });
+    fleet.forEach(({ lane, s, car }, i) => {
+      const { x: cx, z: cz, fx, fz } = onLane(lane, s);
+      const body = (carsNow[i] ??= { x: 0, z: 0, rotY: 0, w: 1.6, d: 3.7, h: 1.5 });
+      body.x = cx - fz * car.aside;
+      body.z = cz + fx * car.aside;
+      body.rotY = Math.atan2(fx, fz);
+    });
+    for (const { mine, place, state } of geos) {
+      mine.forEach((c, i) => {
+        const { lane, s, car, seed, steer } = c;
+        const p = onLane(lane, s);
+        // Good as new once the build is fixed, or when the evening is wound back.
+        const { p: order, t } = drama;
+        const mends = order ? t - order.from.mending - 1 - 3 * rand(seed, 36) : 1;
+        if (c.trodden >= 0 && (!order || mends >= 0.5 || t < c.trodden)) c.trodden = -1;
+        const flat = c.trodden < 0 ? 0 : Math.min(1, (t - c.trodden) * 12) * (1 - Math.max(0, mends * 2)); // prettier-ignore
+        const [fx, fz] = [p.fx - p.fz * steer, p.fz + p.fx * steer];
+        const long = Math.hypot(fx, fz);
+        place.setXYZW(i, p.x - p.fz * car.aside, p.z + p.fx * car.aside, fx / long, fz / long);
+        state.setXYZ(
+          i,
+          flat > 0 ? -flat : car.braking,
+          Math.floor(rand(seed, 35) * 8),
+          rand(seed, 34),
+        );
+      });
+      place.needsUpdate = true;
+      state.needsUpdate = true;
+    }
+  });
   return (
     <>
-      {meshes.map(({ geo, mat, count }) => (
-        <instancedMesh key={geo.uuid} args={[geo, mat, count]} frustumCulled={false} />
+      {geos.map(({ geo, mine }, kind) => (
+        <instancedMesh
+          key={geo.uuid}
+          args={[geo, meshes[kind]?.mat, mine.length]}
+          frustumCulled={false}
+        />
       ))}
     </>
   );
 }
 
-/** Advances the shared clock, unless the visitor asked for reduced motion. */
-function Clock({ still }: { still: boolean }) {
-  useFrame((state) => {
-    clock.value = still ? 0 : state.clock.elapsedTime;
-  });
-  return null;
-}
+/** How much of the snow stays where people walk and cars drive; everywhere else, all of it. */
+const HOLDS = new Map<Material, number>([
+  [M.square, 0.42],
+  [M.paving, 0.46],
+  [M.ground, 0.5],
+  [M.kerb, 0.55],
+  [M.road, 0.27],
+  [M.line, 0.27],
+]);
+/** What a shower wets. */
+const GROUND = new Set<Material>([M.square, M.paving, M.ground, M.kerb, M.road]);
 
+/** Advances the shared clock, unless the visitor asked for reduced motion. */
 export function Plaza({ lots, still = false }: { lots: Lot[]; still?: boolean }) {
-  const { batches, blossoms, strolls, scenes, cars, posts, signs } = useMemo(() => {
+  const { batches, blossoms, strolls, scenes, posts, signs, built } = useMemo(() => {
     const b = buildPlaza(lots, fillerLayout(lots));
+    for (const byMat of b.parts.values())
+      for (const mat of byMat.keys())
+        if (mat instanceof MeshLambertMaterial && mat !== M.cloud)
+          wintry(mat, HOLDS.get(mat), GROUND.has(mat));
     return {
       batches: [...b.parts].flatMap(([geo, byMat]) =>
         [...byMat].map(([mat, matrices]) => ({ geo, mat, matrices })),
@@ -3632,20 +3794,67 @@ export function Plaza({ lots, still = false }: { lots: Lot[]; still?: boolean })
         })),
         ...b.strolls,
       ],
-      scenes: b.scenes,
-      cars: b.cars,
+      // Neighbours at a table or a shop window are always different people.
+      scenes: distinctNeighbours(b.scenes),
       posts: b.posts,
       signs: b.signs,
+      built: b.things,
     };
   }, [lots]);
   useLayoutEffect(() => {
     obstacles.splice(0, obstacles.length, ...posts);
-  }, [posts]);
+    things.splice(0, things.length, ...built);
+    let known: Sight | null = null;
+    scenery.sight = () => {
+      if (known) return known;
+      known = new Sight();
+      for (const { geo, matrices } of batches) {
+        if (!geo.boundingBox) geo.computeBoundingBox();
+        if (geo.boundingBox) for (const m of matrices) known.put(geo.boundingBox, m);
+      }
+      return known;
+    };
+    const playing = scenes.flatMap(({ who, at: [x, , z] }): Musician[] => {
+      const { held } = cast(who).spec;
+      return held === "accordion" || held === "guitar" ? [{ x, z, plays: held }] : [];
+    });
+    musicians.splice(0, musicians.length, ...playing);
+  }, [posts, scenes, batches, built]);
+  // With ?perf, cityLineup(x, z, heading, names?) stands the cast in a row there, facing
+  // `heading`, to compare each person with the reference pictures; cityLineup() clears it.
+  const [lineup, setLineup] = useState<Scene[]>([]);
+  const crowdScenes = useMemo(
+    () => (lineup.length ? [...scenes, ...lineup] : scenes),
+    [scenes, lineup],
+  );
   // With ?perf, cityCensus() lists where the people and shop signs are, for checking that
   // no street is left empty.
   useEffect(() => {
     if (!new URLSearchParams(location.search).has("perf")) return;
     Object.assign(window, {
+      cityLineup: (
+        x?: number,
+        z?: number,
+        heading = 0,
+        names?: string[],
+        activity: Activity = "stand",
+      ) => {
+        if (x === undefined || z === undefined) return setLineup([]);
+        const who = names ?? CAST.filter((c) => c.activity === "walk").map((c) => c.name);
+        const across = [Math.cos(heading), -Math.sin(heading)] as const;
+        setLineup(
+          who.map((name, i) => {
+            const off = (i - (who.length - 1) / 2) * 0.75;
+            return {
+              who: name,
+              at: [x + across[0] * off, 0, z + across[1] * off],
+              heading,
+              activity,
+              offset: i,
+            };
+          }),
+        );
+      },
       cityCensus: () => ({
         walkers: strolls.map((s) => [s.from, s.to]),
         scenes: scenes.map((s) => [s.at[0], s.at[2], s.who]),
@@ -3655,23 +3864,27 @@ export function Plaza({ lots, still = false }: { lots: Lot[]; still?: boolean })
     });
     return () => {
       Reflect.deleteProperty(window, "cityCensus");
+      Reflect.deleteProperty(window, "cityLineup");
     };
   }, [strolls, scenes, signs, lots]);
   return (
     <>
       <Clock still={still} />
+      <Falling still={still} />
       <Spray />
       <Petals trees={blossoms} />
-      <Traffic cars={cars} />
-      <Crowd strolls={strolls} scenes={scenes} />
+      <Traffic />
+      <Crowd strolls={strolls} scenes={crowdScenes} />
       <ShopSigns signs={signs} />
       <NameBoards lots={lots} />
       <Directories lots={lots} />
       <FingerBoards lots={lots} />
       <fog attach="fog" args={[PALETTE.far, 150, 330]} />
-      <hemisphereLight args={[PALETTE.skylight, PALETTE.violet, 2.2]} />
-      <directionalLight position={[-30, 40, 60]} intensity={2.2} color={PALETTE.sun} />
-      <directionalLight position={[40, 20, -80]} intensity={1} color={PALETTE.rose} />
+      {/* Pink from the sky above, violet in the shade, a peach-gold sun and a magenta rim,
+          as in the references at dusk. */}
+      <hemisphereLight args={["#f2b6bd", "#4d3d9c", 2.1]} />
+      <directionalLight position={[-30, 40, 60]} intensity={2.0} color="#f5b669" />
+      <directionalLight position={[40, 20, -80]} intensity={1.1} color="#ca54a6" />
       {batches.map(({ geo, mat, matrices }) => (
         <Instances
           key={`${geo.uuid}:${mat.uuid}:${String(matrices.length)}`}

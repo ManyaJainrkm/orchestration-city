@@ -106,6 +106,7 @@ const INK = {
   conservatoire: "#d0704e",
   bandstand: "#6fbf73",
   gates: "#a8324a",
+  friend: "#f2a6c4",
   visitor: "#fff1b8",
   edge: "#1f1a2e",
 } as const;
@@ -131,7 +132,8 @@ function box(
 /**
  * Draws a map: the ground in `view`, the visitor `you` on it. `blocks` are every building
  * that is not a hall; `picked` is the key of a hall to light up, the one pointed at in a
- * list. The corner map marks halls beyond its edge on the border.
+ * list; `friends` are people the visitor may want to find. The corner map marks halls beyond
+ * its edge on the border.
  */
 export function drawMap(
   ctx: CanvasRenderingContext2D,
@@ -140,6 +142,7 @@ export function drawMap(
   lots: readonly Lot[],
   blocks: readonly Solid[],
   picked: string | null = null,
+  friends: readonly { x: number; z: number }[] = [],
 ) {
   const corner = view.size === MAP_SIZE;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -201,6 +204,15 @@ export function drawMap(
     ctx.fillRect(Math.round(pip[0]) - r - 1, Math.round(pip[1]) - r - 1, r * 2 + 2, r * 2 + 2);
     ctx.fillStyle = big ? INK.gates : inkOf(lot);
     ctx.fillRect(Math.round(pip[0]) - r, Math.round(pip[1]) - r, r * 2, r * 2);
+  }
+
+  for (const f of friends) {
+    const at = onMap(view, f.x, f.z);
+    const [u, v] = (corner ? edgePip(view, f.x, f.z) : null) ?? at;
+    ctx.fillStyle = INK.edge;
+    ctx.fillRect(Math.round(u) - 3, Math.round(v) - 3, 6, 6);
+    ctx.fillStyle = INK.friend;
+    ctx.fillRect(Math.round(u) - 2, Math.round(v) - 2, 4, 4);
   }
 
   // The visitor: a soft cone for what they see, and an arrow pointing the way they face.

@@ -69,16 +69,24 @@ describe("parseRoute", () => {
       name: "agentic-ai",
     });
     expect(parseRoute("#/repo/x/<script>")).toEqual({ view: "list" });
+    expect(parseRoute("#/hall/f1-t/agentic-ai")).toEqual({
+      view: "hall",
+      owner: "f1-t",
+      name: "agentic-ai",
+    });
+    expect(parseRoute("#/hall/x")).toEqual({ view: "list" });
     expect(parseRoute("")).toEqual({ view: "list" });
   });
 
-  it("reads the plaza route exactly", () => {
+  it("opens the site's own plaza, or the city of a GitHub username", () => {
     expect(parseRoute("#/city")).toEqual({ view: "city" });
-    expect(parseRoute("#/city/x")).toEqual({ view: "list" });
+    expect(parseRoute("#/city/x")).toEqual({ visit: { login: "x", picked: [] }, view: "city" });
+    expect(parseRoute("#/city/<b>")).toEqual({ view: "list" });
   });
 
-  it("opens the list at the Conservatoire or the bandstand", () => {
-    expect(parseRoute("#/conservatoire")).toEqual({ view: "list", section: "conservatoire" });
+  it("opens the gallery in the Conservatoire, and the list at the bandstand", () => {
+    expect(parseRoute("#/conservatoire")).toEqual({ view: "gallery" });
+    expect(parseRoute("#/conservatoire/x")).toEqual({ view: "list" });
     expect(parseRoute("#/bandstand")).toEqual({ view: "list", section: "bandstand" });
     expect(parseRoute("#/bandstand/x")).toEqual({ view: "list" });
   });

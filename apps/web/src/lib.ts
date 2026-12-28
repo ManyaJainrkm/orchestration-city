@@ -8,6 +8,7 @@ import {
   type RepoCard,
   type SiteCi,
 } from "@orchestration-city/schema";
+import { OWN, type Visit } from "./ways.ts";
 
 const enc = (path: string) => path.split("/").map(encodeURIComponent).join("/");
 
@@ -22,6 +23,21 @@ export function permalink(
   return `${repoUrl(r)}/blob/${r.commit}/${enc(path)}#L${String(e.lines.start)}-L${String(e.lines.end)}`;
 }
 
+/** A whole file at the analyzed commit. */
+export const fileUrl = (r: Pick<RepoCard, "owner" | "name" | "commit">, path: string) =>
+  `${repoUrl(r)}/blob/${r.commit}/${enc(path)}`;
+
+/**
+ * A file's text at a commit, from GitHub's raw file host, which does not count against the
+ * hourly limit. A commit never changes, so the browser may use its own copy.
+ */
+export const rawUrl = (r: Pick<RepoCard, "owner" | "name">, commit: string, path: string) =>
+  `https://raw.githubusercontent.com/${encodeURIComponent(r.owner)}/${encodeURIComponent(r.name)}/${commit}/${enc(path)}`;
+
+/** A pull request on GitHub, from its number. */
+export const pullUrl = (r: Pick<RepoCard, "owner" | "name">, number: number) =>
+  `${repoUrl(r)}/pull/${String(number)}`;
+
 /** A commit on GitHub, from its hash; the Conservatoire and the bandstand link to these. */
 export const commitUrl = (r: Pick<RepoCard, "owner" | "name">, hash: string) =>
   `${repoUrl(r)}/commit/${hash}`;
@@ -35,7 +51,7 @@ export function place(e: EvidenceSymbol): { path: string; name: string } {
   return { path, name: qualname };
 }
 
-const date = (iso: string) =>
+export const date = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
@@ -87,6 +103,7 @@ export function ciText(ci: SiteCi): {
           "fetch-failed": "GitHub could not be reached at the last update.",
           "no-completed-runs": "The test workflow has no finished runs yet.",
           "too-old": "The last finished run is too old to say anything about today.",
+          "not-checked": "Not looked up for repos without a concert hall.",
         }[ci.reason],
         tone: "neutral",
       };
@@ -115,20 +132,53 @@ export const daysBetween = (from: string, to: Date) =>
   Math.floor((to.getTime() - new Date(from).getTime()) / 86_400_000);
 
 /**
- * Route from the location hash: the list (scrolled to the Conservatoire or the bandstand
- * when the visitor walked into one), one repo's Evidence Mode, or the plaza.
+ * Route from the location hash: the list (scrolled to the bandstand when the visitor walked
+ * into it), one repo's Evidence Mode, its concert hall, the gallery in the Conservatoire, or
+ * the plaza. With `visit`, the same places in the city of a GitHub username, and the page
+ * where its repos are picked (ways.ts).
  */
-export type Route =
-  | { view: "list"; section?: "conservatoire" | "bandstand" }
+export type Route = { visit?: Visit } & (
+  | { view: "list"; section?: "bandstand" }
   | { view: "evidence"; owner: string; name: string }
-  | { view: "city" };
+  | { view: "hall"; owner: string; name: string }
+  | { view: "gallery" }
+  | { view: "city" }
+  | { view: "choose" }
+);
+
+const NAME = String.raw`[A-Za-z0-9_.-]+`;
 
 export function parseRoute(hash: string): Route {
-  if (hash === "#/city") return { view: "city" };
-  if (hash === "#/conservatoire" || hash === "#/bandstand")
-    return { view: "list", section: hash === "#/bandstand" ? "bandstand" : "conservatoire" };
-  const m = /^#\/repo\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/.exec(hash);
-  return m?.[1] && m[2] ? { view: "evidence", owner: m[1], name: m[2] } : { view: "list" };
+  const [path = "", query = ""] = hash.split("?");
+  const visited = new RegExp(`^#/city/(${NAME})(?:/(.*))?$`).exec(path);
+  if (visited?.[1]) {
+    const picked = (new URLSearchParams(query).get("repos") ?? "")
+      .split(",")
+      .filter((n) => new RegExp(`^(?:${NAME}/)?${NAME}$`).test(n));
+    const visit = { login: visited[1], picked };
+    const rest = visited[2] ?? "";
+    const at = new RegExp(`^(repo|hall)/(?:(${NAME})/)?(${NAME})$`).exec(rest);
+    if (at?.[3])
+      return {
+        visit,
+        view: at[1] === "hall" ? "hall" : "evidence",
+        owner: at[2] ?? visit.login,
+        name: at[3],
+      };
+    if (rest === "projects") return { visit, view: "list" };
+    if (rest === "bandstand") return { visit, view: "list", section: "bandstand" };
+    if (rest === "conservatoire") return { visit, view: "gallery" };
+    if (rest === "choose") return { visit, view: "choose" };
+    return { visit, view: "city" };
+  }
+  if (path === OWN.plaza) return { view: "city" };
+  if (path === OWN.gallery) return { view: "gallery" };
+  if (path === OWN.bandstand) return { view: "list", section: "bandstand" };
+  const m = new RegExp(`^#/(repo|hall)/(${NAME})/(${NAME})$`).exec(path);
+  if (!m?.[2] || !m[3]) return { view: "list" };
+  return { view: m[1] === "hall" ? "hall" : "evidence", owner: m[2], name: m[3] };
 }
 
-export const evidenceHref = (r: Pick<RepoCard, "owner" | "name">) => `#/repo/${r.owner}/${r.name}`;
+/** "2026-12-21" as "21 December 2026". */
+export const longDate = (day: string) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" });

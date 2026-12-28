@@ -51,6 +51,12 @@ function onBridge(x: number, z: number): { u: number; v: number } | null {
   return null;
 }
 
+/** Whether a point is on a quay or between a bridge's parapets, and not over the water. */
+export function dry(x: number, z: number): boolean {
+  const b = onBridge(x, z);
+  return b ? Math.abs(b.v) <= 3 : distanceToCanal(x, z) > CANAL_HALF_WIDTH + 0.1;
+}
+
 /** The height of the walking surface: the deck over the water, sloping down the ramps. */
 export function groundAt(x: number, z: number): number {
   const b = onBridge(x, z);
@@ -60,13 +66,12 @@ export function groundAt(x: number, z: number): number {
 }
 
 /** Whether the visitor may stand here: on land or a bridge deck, clear of every building. */
-export function canStand(x: number, z: number, solids: readonly Solid[]): boolean {
+export function canStand(x: number, z: number, solids: readonly Solid[], margin = 0.35): boolean {
   if (Math.hypot(x, z) > 150) return false;
   const b = onBridge(x, z);
   // Between a bridge's parapets, or nowhere near one.
   if (b && Math.abs(b.v) > 3) return false;
   if (!b && distanceToCanal(x, z) < CANAL_HALF_WIDTH + 0.7) return false;
-  const margin = 0.35;
   return !solids.some((s) => {
     const c = Math.cos(s.rotY);
     const n = Math.sin(s.rotY);
@@ -82,7 +87,13 @@ export function canStand(x: number, z: number, solids: readonly Solid[]): boolea
  * One step: turn by `turn` radians (positive to the right), then move `forward` metres
  * (negative backs up). Blocked, the step slides along whichever axis is still free.
  */
-export function move(w: Walker, forward: number, turn: number, solids: readonly Solid[]): Walker {
+export function move(
+  w: Walker,
+  forward: number,
+  turn: number,
+  solids: readonly Solid[],
+  margin = 0.35,
+): Walker {
   const heading = w.heading - turn;
   const [fx, fz] = facing(heading);
   const dx = fx * forward;
@@ -92,11 +103,34 @@ export function move(w: Walker, forward: number, turn: number, solids: readonly 
     [w.x + dx, w.z],
     [w.x, w.z + dz],
   ] as const)
-    if (canStand(x, z, solids)) return { x, z, heading };
+    if (canStand(x, z, solids, margin)) return { x, z, heading };
   return { ...w, heading };
 }
 
 type V3 = [number, number, number];
+
+/** How far the view tilts from its usual line, in radians: up to the sky, down to the street. */
+export const PITCH = { up: 0.95, down: -0.4 };
+
+/**
+ * The view tilted up or down by pitch radians, turning about the eye, so the visitor can
+ * look up at the sunset or down at the street. The look point keeps its distance.
+ */
+export function tilt(view: { eye: V3; look: V3 }, pitch: number): { eye: V3; look: V3 } {
+  const [ex, ey, ez] = view.eye;
+  const dx = view.look[0] - ex;
+  const dy = view.look[1] - ey;
+  const dz = view.look[2] - ez;
+  const flat = Math.hypot(dx, dz);
+  if (pitch === 0 || flat === 0) return view;
+  const reach = Math.hypot(flat, dy);
+  const angle = Math.atan2(dy, flat) + pitch;
+  const along = (Math.cos(angle) * reach) / flat;
+  return {
+    eye: view.eye,
+    look: [ex + dx * along, ey + Math.sin(angle) * reach, ez + dz * along],
+  };
+}
 
 /** How far behind the visitor the camera trails, when nothing is in the way. */
 export const CAMERA_BACK = 6.5;
@@ -106,14 +140,14 @@ export const CAMERA_BACK = 6.5;
  * them up the street. If a building stands between, it comes in closer; a thin trunk or
  * post does not count, since the camera sees round it.
  */
-export function follow(w: Walker, solids: readonly Solid[]): { eye: V3; look: V3 } {
+export function follow(w: Walker, solids: readonly Solid[], farther = 0): { eye: V3; look: V3 } {
   const walls = solids.filter((s) => s.w > 2);
   const [fx, fz] = facing(w.heading);
   const g = groundAt(w.x, w.z);
   const head: V3 = [w.x, g + 1.6, w.z];
   let eye: V3 = head;
-  for (const back of [CAMERA_BACK, 5, 3.6, 2.2]) {
-    eye = [w.x - fx * back, g + 2.9, w.z - fz * back];
+  for (const back of [CAMERA_BACK + farther, 5, 3.6, 2.2]) {
+    eye = [w.x - fx * back, g + 2.9 + farther * 0.25, w.z - fz * back];
     if (!hidden(head, eye, walls)) break;
   }
   // Looking almost level up the street: the visitor whole in the lower middle of the view,

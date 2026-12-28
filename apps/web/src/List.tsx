@@ -1,23 +1,32 @@
 import type { City, ForkNote, RepoCard, RepoNote } from "@orchestration-city/schema";
 import { Ci } from "./Ci.tsx";
-import { commitUrl, evidenceHref, percent, plural, repoUrl } from "./lib.ts";
+import { commitUrl, date, plural, pullUrl, repoUrl } from "./lib.ts";
+import { type Ways, waysOf } from "./ways.ts";
 
 /** How many of the owner's latest commits a Conservatoire or bandstand card links to. */
 const LATEST = 3;
 
 export function List({ city }: { city: City }) {
+  const ways = waysOf(city);
+  const { login } = ways;
   return (
     <>
       <h1 tabIndex={-1} className="sr-only">
-        Projects
+        {login ? `The projects of ${login}` : "Projects"}
       </h1>
+      {login && city.halls.length === 0 && (
+        <p className="section-note">
+          None of {login}'s own repos holds code the city can read, so there are no concert halls.
+          The Conservatoire still shows every project.
+        </p>
+      )}
       {city.halls.map((hall) => (
         <section key={hall.id} aria-labelledby={`hall-${hall.id}`} className="hall">
           <h2 id={`hall-${hall.id}`}>{hall.title}</h2>
           <ul className="cards">
             {hall.repos.map((repo) => (
               <li key={`${repo.owner}/${repo.name}`}>
-                <Card repo={repo} />
+                <Card repo={repo} ways={ways} />
               </li>
             ))}
           </ul>
@@ -29,13 +38,16 @@ export function List({ city }: { city: City }) {
             The Conservatoire
           </h2>
           <p className="section-note">
-            My other public repos: ones the city cannot analyze yet, or whose code git blame does
-            not credit to me. Each shows only what GitHub states.
+            {login
+              ? `${login}'s other public repos. `
+              : "My other public repos: ones the city cannot analyze yet, or whose code git blame does not credit to me. "}
+            Each shows only what GitHub states. In the city, the Conservatoire is{" "}
+            <a href={ways.gallery}>a gallery with a picture of every project</a>.
           </p>
           <ul className="cards">
             {city.conservatoire.map((note) => (
               <li key={`${note.owner}/${note.name}`}>
-                <Note note={note} />
+                <Note note={note} ways={ways} />
               </li>
             ))}
           </ul>
@@ -47,12 +59,20 @@ export function List({ city }: { city: City }) {
             The bandstand
           </h2>
           <p className="section-note">
-            Forks I contributed to: my commits on someone else&apos;s project.
+            {login
+              ? `Forks: ${login}'s copies of other people's projects.`
+              : "Forks I contributed to: my commits on someone else's project, or on my copy of it."}
+          </p>
+          {/* Whoever steps out of the city here should not think that this is all there is. */}
+          <p className="onward">
+            This is only the bandstand. <a href={ways.gallery}>Walk into the Conservatoire</a>,
+            where every project has a picture on the wall, or go{" "}
+            <a href={ways.plaza}>back to the city</a>.
           </p>
           <ul className="cards">
             {city.bandstand.map((note) => (
               <li key={`${note.owner}/${note.name}`}>
-                <Note note={note} />
+                <Note note={note} ways={ways} />
               </li>
             ))}
           </ul>
@@ -77,7 +97,7 @@ export function List({ city }: { city: City }) {
   );
 }
 
-function Card({ repo }: { repo: RepoCard }) {
+function Card({ repo, ways }: { repo: RepoCard; ways: Ways }) {
   const { code } = repo;
   return (
     <article className="card" aria-labelledby={`repo-${repo.owner}-${repo.name}`}>
@@ -86,12 +106,18 @@ function Card({ repo }: { repo: RepoCard }) {
           <a href={repoUrl(repo)}>{repo.name}</a>
         </h3>
         <span className="tag">
-          {repo.ownership === "team" ? `Team repo, ${repo.owner}` : "My repo"}
+          {ways.login
+            ? repo.ownership === "team"
+              ? "Several people"
+              : "One person"
+            : repo.ownership === "team"
+              ? `Team repo, ${repo.owner}`
+              : "My repo"}
         </span>
         {repo.stale && <span className="tag stale">Not updated today</span>}
       </header>
       <p className={repo.summary ? "summary" : "summary muted"}>
-        {repo.summary ?? "Summary to come."}
+        {repo.summary ?? (ways.login ? "No description on GitHub." : "Summary to come.")}
       </p>
       {repo.capabilities.length > 0 && (
         <ul className="caps">
@@ -110,6 +136,7 @@ function Card({ repo }: { repo: RepoCard }) {
         <div>
           <dt>Activity</dt>
           <dd>
+            {repo.activity.orMore && "at least "}
             {plural(repo.activity.commitsInWindow, "commit")} in {repo.activity.windowDays} days
           </dd>
         </div>
@@ -117,37 +144,69 @@ function Card({ repo }: { repo: RepoCard }) {
           <dt>Code</dt>
           <dd>
             {plural(code.lines, "line")} in {plural(code.analyzedFiles, "file")}
-            {repo.ownership === "team" && (
-              <>, {percent(code.ownerLines, code.lines)} written by me</>
-            )}
           </dd>
         </div>
+        {repo.ownership === "team" && repo.owned && (
+          <div>
+            <dt>What I owned</dt>
+            <dd>{repo.owned}</dd>
+          </div>
+        )}
       </dl>
-      <p>
-        <a className="button" href={evidenceHref(repo)}>
-          Evidence: {plural(repo.evidence.length, "function")} I wrote
+      <p className="ways-in">
+        <a className="button" href={ways.evidence(repo)}>
+          {ways.login ? "Code" : "Evidence"}: {plural(repo.evidence.length, "function")}
+          {!ways.login && " in my commits"}
           <span className="sr-only"> in {repo.name}</span>
+        </a>{" "}
+        <a className="button" href={ways.hall(repo)}>
+          Enter the hall<span className="sr-only"> of {repo.name}</span>
         </a>
+        {repo.live && (
+          <>
+            {" "}
+            <a className="button live" href={repo.live} target="_blank" rel="noreferrer">
+              Visit the live site<span className="sr-only"> of {repo.name} (new tab)</span>
+            </a>
+          </>
+        )}
       </p>
     </article>
   );
 }
 
+/** The owner's latest commits, each linked by its hash. */
+function Commits({ note, list }: { note: RepoNote; list: RepoNote["ownerCommits"] }) {
+  return list.slice(0, LATEST).map((c, i) => (
+    <span key={c.commit}>
+      {i > 0 && ", "}
+      <a href={commitUrl(note, c.commit)}>
+        <code>{c.commit.slice(0, 7)}</code>
+      </a>{" "}
+      on {c.at.slice(0, 10)}
+    </span>
+  ));
+}
+
 /** A Conservatoire room or a fork on the bandstand: GitHub's facts, never inferred ones. */
-function Note({ note }: { note: RepoNote | ForkNote }) {
+function Note({ note, ways }: { note: RepoNote | ForkNote; ways: Ways }) {
   const id = `note-${note.owner}-${note.name}`;
-  const upstream = "upstream" in note ? note.upstream : null;
+  const fork = "upstream" in note ? note : null;
+  const { ownerCommits, allCommits } = note;
+  const onBranches = fork?.branchCommits ?? [];
+  const latest = ownerCommits.length > 0 ? ownerCommits : onBranches;
   return (
     <article className="card" aria-labelledby={id}>
       <header className="card-head">
         <h3 id={id}>
           <a href={repoUrl(note)}>{note.name}</a>
         </h3>
-        <span className="tag">{upstream ? "Fork" : "My repo"}</span>
+        <span className="tag">{fork ? "Fork" : ways.login ? "Repo" : "My repo"}</span>
       </header>
-      {upstream && (
+      {fork?.upstream && (
         <p className="upstream">
-          Contributed to <a href={repoUrl(upstream)}>{`${upstream.owner}/${upstream.name}`}</a>
+          {ownerCommits.length > 0 ? "Contributed to" : "My copy of"}{" "}
+          <a href={repoUrl(fork.upstream)}>{`${fork.upstream.owner}/${fork.upstream.name}`}</a>
         </p>
       )}
       <p className={note.description ? "summary" : "summary muted"}>
@@ -158,33 +217,62 @@ function Note({ note }: { note: RepoNote | ForkNote }) {
           <dt>Languages</dt>
           <dd>{note.languages.length > 0 ? note.languages.join(", ") : "None listed"}</dd>
         </div>
-        <div>
-          <dt>CI</dt>
-          <dd>
-            <Ci repo={note} />
-          </dd>
-        </div>
-        <div>
-          <dt>Commits</dt>
-          <dd>
-            {note.ownerCommits.length === note.allCommits
-              ? `all ${plural(note.allCommits, "commit")} mine`
-              : `${String(note.ownerCommits.length)} of ${plural(note.allCommits, "commit")} mine`}
-          </dd>
-        </div>
+        {!ways.login && (
+          <div>
+            <dt>CI</dt>
+            <dd>
+              <Ci repo={note} />
+            </dd>
+          </div>
+        )}
+        {note.pushedAt && (
+          <div>
+            <dt>Last push</dt>
+            <dd>{date(note.pushedAt)}</dd>
+          </div>
+        )}
+        {ownerCommits.length > 0 && allCommits !== null && (
+          <div>
+            <dt>Commits</dt>
+            <dd>
+              {ownerCommits.length === allCommits
+                ? `all ${plural(allCommits, "commit")} mine`
+                : `${String(ownerCommits.length)} of ${plural(allCommits, "commit")} mine`}
+            </dd>
+          </div>
+        )}
+        {onBranches.length > 0 && (
+          <div>
+            <dt>{ownerCommits.length > 0 ? "On other branches" : "Commits"}</dt>
+            <dd>{plural(onBranches.length, "commit")} of mine, not on its main branch</dd>
+          </div>
+        )}
       </dl>
-      <p className="commits">
-        {note.ownerCommits.length > LATEST ? "My latest commits: " : "My commits: "}
-        {note.ownerCommits.slice(0, LATEST).map((c, i) => (
-          <span key={c.commit}>
-            {i > 0 && ", "}
-            <a href={commitUrl(note, c.commit)}>
-              <code>{c.commit.slice(0, 7)}</code>
-            </a>{" "}
-            on {c.at.slice(0, 10)}
-          </span>
-        ))}
-      </p>
+      {fork && fork.pulls.length > 0 && (
+        <>
+          <p>Pull requests I merged in this copy:</p>
+          <ul className="caps">
+            {fork.pulls.map((p) => (
+              <li key={p.number}>
+                <a href={pullUrl(note, p.number)}>{p.title}</a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {latest.length > 0 && (
+        <p className="commits">
+          {latest.length > LATEST ? "My latest commits: " : "My commits: "}
+          <Commits note={note} list={latest} />
+        </p>
+      )}
+      {note.live && (
+        <p>
+          <a className="button live" href={note.live} target="_blank" rel="noreferrer">
+            Visit the live site<span className="sr-only"> of {note.name} (new tab)</span>
+          </a>
+        </p>
+      )}
     </article>
   );
 }

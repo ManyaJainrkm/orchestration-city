@@ -8,7 +8,7 @@
  * starts there, at eye level (D38), and sees the square across the water.
  */
 import type { City, SiteCi } from "@orchestration-city/schema";
-import { evidenceHref } from "../lib.ts";
+import { waysOf } from "../ways.ts";
 
 /**
  * The opening view in metres, at eye height (D38), as in the stroll storyboard's second
@@ -329,6 +329,7 @@ function gridFacing(x: number, z: number): number {
  * then one per classified plaque, in that order (D40).
  */
 export function plazaLayout(city: City): Lot[] {
+  const ways = waysOf(city);
   const gathered = (kind: "conservatoire" | "bandstand", label: string, names: string[]) =>
     names.length === 0
       ? []
@@ -336,7 +337,7 @@ export function plazaLayout(city: City): Lot[] {
           {
             key: kind,
             label,
-            href: `#/${kind}`,
+            href: kind === "conservatoire" ? ways.gallery : ways.bandstand,
             storeys: 4,
             weather: "none" as const,
             classified: false,
@@ -349,7 +350,7 @@ export function plazaLayout(city: City): Lot[] {
       h.repos.map((r) => ({
         key: `${r.owner}/${r.name}`,
         label: r.name,
-        href: evidenceHref(r),
+        href: ways.hall(r),
         storeys: storeysFor(r.code.lines),
         weather: weatherFor(r.ci),
         classified: false,

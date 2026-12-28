@@ -55,10 +55,16 @@ const FONT: Record<string, string> = {
   "-": "................###................",
   _: "..............................#####",
   ".": "..........................##...##..",
+  ":": ".......##...##........##...##......",
+  ",": "....................##...##...#....",
+  "'": "..#....#....#......................",
+  "!": "..#....#....#....#....#.........#..",
+  "/": "....#...#....#...#...#....#...#....",
+  "#": ".#.#..#.#.#####.#.#.#####.#.#..#.#.",
   " ": "...................................",
 };
 
-/** The letters a board can show: capitals, digits, and - _ . and space. */
+/** The letters a board can show: capitals, digits, and - _ . : , ' ! / # and space. */
 export const boardText = (name: string) =>
   name
     .toUpperCase()
@@ -99,14 +105,21 @@ export function nameBoard(
       const frame = x === 1 || y === 1 || x === width - 2 || y === height - 2;
       put(x, y, frame ? gold : dark);
     }
-  [...text].forEach((c, k) => {
+  stamp(text, (x, y) => put(MARGIN + x, MARGIN + y, gold));
+  return { width, height, data };
+}
+
+/** How many pixels across some text is. */
+export const textWidth = (text: string) => boardText(text).length * (GLYPH_W + GAP) - GAP;
+
+/** Draws text one pixel at a time, its top left corner at 0, 0. */
+export function stamp(text: string, put: (x: number, y: number) => void) {
+  [...boardText(text)].forEach((c, k) => {
     const glyph = FONT[c] ?? "";
     for (let gy = 0; gy < GLYPH_H; gy++)
       for (let gx = 0; gx < GLYPH_W; gx++)
-        if (glyph[gy * GLYPH_W + gx] === "#")
-          put(MARGIN + k * (GLYPH_W + GAP) + gx, MARGIN + gy, gold);
+        if (glyph[gy * GLYPH_W + gx] === "#") put(k * (GLYPH_W + GAP) + gx, gy);
   });
-  return { width, height, data };
 }
 
 /** The board's size in metres: its pixels at BOARD_PIXEL each. */
