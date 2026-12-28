@@ -38,9 +38,11 @@ jobs:
       - run: pnpm analyze:repos
         env:
           REPO_READ_TOKEN: ${{ secrets.REPO_READ_TOKEN }}
+      # The record of incidents carries on from the site that is live now.
       - run: pnpm build:data
         env:
           REPO_READ_TOKEN: ${{ secrets.REPO_READ_TOKEN }}
+          PREVIOUS_SITE: https://${{ env.PROJECT }}.pages.dev
       - run: pnpm build:web
 
       # Only the published site data, which is public anyway; never the IR (D32).

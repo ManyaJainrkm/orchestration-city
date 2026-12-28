@@ -15,7 +15,7 @@ In priority order. A lower item never takes time from a higher one.
 3. **Recruiter layer.** A list view that works with no WebGL and no sound, Evidence Mode, five CI states, and job-description matching that shows evidence and gaps (never a percentage).
 4. **One concert hall** (AI and Agents, E minor, chamber strings, 120 BPM in half-time feel) plus a living sunset city seen at eye level (D38, Dec 19). The visitor walks it freely as her own 3D character (D39). Every public repo is recognised: concert halls spread through the city, the Conservatoire and the bandstand (D39, D40). Its streets are populated in every direction, with shops, terraces, a market, musicians and walkers placed by rule (D41).
 
-Out of scope until after December 24: the other two halls, the Finale, the intercom, conductor mode, history replay, live webhooks, npm packaging, more languages, greeting people in the street, boats, visitor cities (section 10) and La Diva (section 9).
+Out of scope until after December 24: the other two halls, the Finale, the intercom, conductor mode, history replay, live webhooks, npm packaging, more languages, boats, visitor cities (section 10) and La Diva (section 9). (Since brought forward by the owner: visitor cities and La Diva, D48; people to talk to in the street, D64.)
 
 The one Dec 24 change for visitor cities: the analyzer and compiler must run in a browser as well as in Node (section 10, "What changes now").
 
@@ -126,6 +126,8 @@ Final rule list is set by the Day 1 audit, which shows which frameworks the six 
 **Team repo share, measured December 14 (commits on the default branch):** `f1-t/agentic-ai`: 9 of 625 commits and 6 of 148 merged PRs are yours. `saksh12/firsthour`: 2 of 128 commits and 1 of 35 merged PRs. Commit counts do not measure code share, so the Day 1 audit measured your share of current non-blank lines in analyzable files with `git blame -w -M -C`: `f1-t/agentic-ai` 923 of 49,790 lines (1.9%), `saksh12/firsthour` 1,176 of 10,911 lines (10.8%). Full results: `docs/audit/2026-12-14.md`. If it is small, the team sections will be mostly accompaniment and Evidence Mode for those repos will be short. That is the honest outcome, and it is what Evidence Mode is for. Your role on a team (design, reviews, pairing) can appear in Evidence Mode only as clearly labelled text written by you, kept separate from code-measured evidence.
 
 ### 4.5 Score compiler (proposal; you review line by line)
+_Changed Dec 22 to 23 (D51, D52): the rules are now `docs/score-rules.md`, version 2. The points below on E minor cells and on whose code plays the melody describe version 1._
+
 - Integer time only: ticks on a 16th-note grid, MIDI pitch numbers, integer velocity. No floats in the score, which makes byte-identical output easy to guarantee.
 - Motif identity: a seeded PRNG (seed = hash of the stable symbol ID) picks the contour and rhythm cell from a small library of hand-written E minor cells. Variations come from structure: size sets phrase length (2 or 4 bars), branch count adds syncopation, loops become ostinatos, nesting depth sets register, self-recursion plays as a canon, mutual recursion trades the theme between two voices, duplicate fingerprints play in unison, inferred edges play quieter than resolved ones, unreferenced functions play softly in the background.
 - Composition rules: phrase arcs, cadences at phrase ends, call and response between sections, everything snapped to E minor and the grid, per-section pitch ranges, a voice cap per hall.
@@ -141,7 +143,7 @@ Computed from workflow runs on the default branch, **only for workflows listed i
 | passing | latest completed configured run concluded `success` |
 | failing | latest completed configured run concluded `failure` or `timed_out`; stores `failingSince` and `consecutiveFailures` |
 | in progress | newest configured run was running at snapshot time; the last verdict is still shown in Evidence Mode |
-| no CI configured | no configured workflows. Neutral styling, never red, never detuned |
+| no CI configured | no configured workflows. Neutral styling, never red |
 | stale/unknown | fetch failed, or the last completed run is older than a configurable threshold |
 
 `cancelled` and `skipped` runs are ignored when choosing the verdict. A newer run's timestamp always wins over an older one. Unit tests cover every row plus the edge cases.
@@ -234,7 +236,7 @@ Each stage: tests first, small commits, gate checks run and reported before the 
 - **GATE:** sync offset measured and reported; load time, frame rate and memory on a laptop and on your mid-range phone (6.5).
 
 ### Day 10 (Dec 24): bug bash and launch docs
-- Bug bash, final naming scan with report, README (architecture diagram, setup, limitations, decision log, an empty "AI Disclosure" section for you), demo shot checklist, `[N]` placeholders for all measured metrics.
+- Bug bash, final naming scan with report, README (architecture diagram, setup, limitations, decision log), demo shot checklist, `[N]` placeholders for all measured metrics.
 
 **Cut order if late:** plaza weather, then hall animation polish. Never cut: tests, gates, list view, Evidence Mode.
 
@@ -244,7 +246,7 @@ Manya, Dec 19: the plaza from above is "just a picture" and reads as a cheap clu
 2. **The walk** (Dec 20 to 22). One fixed path at eye height from the canal bridge, through the square, up the boulevard to the hall doors: arrow keys or WASD, taps on a phone, drag to look around. Plaza design steps 4 and 5 (nature and street detail) move into this step, because boxes look cheap up close: blossom trees, cafe tables and awnings, benches, flower boxes, railings, the facade kit. Signs stay readable and clickable along the way.
 3. **The hall** (Dec 22 to 24). The walk ends at the doors and carries the visitor into the hall, where the music plays: `docs/hall-design.md`.
 
-Moved past December 24, plainly: the matching benchmark gate (6.3), Playwright with axe, and README polish. The blind listening test and the phone gate stay, because they need Manya more than build time. Free walking replaced the fixed path (D39), and the lanes, pedestrians and street scenes came into scope on December 19 (D41, docs/checklist.md section 9). Still after launch: the corridor into a hall's interior (11.2), greeting people, La Diva.
+Moved past December 24, plainly: the matching benchmark gate (6.3), Playwright with axe, and README polish. The blind listening test and the phone gate stay, because they need Manya more than build time. Free walking replaced the fixed path (D39), and the lanes, pedestrians and street scenes came into scope on December 19 (D41, docs/checklist.md section 9). Still after launch: the corridor into a hall's interior (11.2). (Greeting people and La Diva were built before it after all: D64, D48.)
 
 **Where this stands, evening of December 19.**
 - Step 1, the living city: built and checked in the game.
@@ -328,6 +330,8 @@ I can measure the laptop and an emulated phone profile. Real phone numbers need 
 
 ## 9. Post-launch: La Diva (not started until every Dec 24 gate passes and Manya says go)
 
+**Built Dec 23 to 25, differently from the plan below.** What stands is docs/la-diva.md (D59 to D63, D65): she comes for failing tests, never for pull requests, her band is recorded, not synthesized, and she sings once, with the owner's own voice. The plan is kept as history.
+
 A giant, deadpan opera-meets-pop performer who appears when a repo's main branch has been failing for several days. The city is in chaos; she is having a perfectly ordinary performance. That contrast is the joke. Concept sheets: `references/la-diva-concept-*.webp`. The final art direction is the character brief of December 14, which replaces the earlier gown design.
 
 **Look.** Deliberately low-budget late-1990s game character, built in the same pixel-art pipeline as the city (D9) so she never looks pasted on. Tall, slightly exaggerated, a little awkward. Chunky lavender updo or bob made of a few large clumps. Warm medium skin, minimal heavy-lidded eyes, dark plum lips, a permanent unimpressed half-smile, very little facial geometry. Sleeveless, high-neck, knee-length midnight-blue sequin dress with a pixel sparkle pattern, long midnight-blue opera gloves, pearl drop earrings, silver-blue platform heels that read clearly in wide shots, a 1940s-style ribbon microphone.
@@ -381,6 +385,8 @@ What the data looks like today (checked December 14): none of the six repos has 
 
 ## 10. Post-launch, first: visitor cities ("Build your city")
 
+**Built Dec 22 to 24** (D48, D57, D59): up to twelve halls instead of six repos, and team repos too. The plan is kept as history.
+
 Decided December 14: first feature after launch, before La Diva. Not started until every Dec 24 gate passes and Manya says go. The browser-safe constraint below applies from Day 2.
 
 A visitor types a GitHub username and gets their own small Parisian city: a plaza with one building per repo, CI weather, and a hall where their code plays. Manya's city stays the front page, because recruiters come to see hers. "Build your city" is the hook that makes other people try it and share it.
@@ -430,7 +436,8 @@ Manya's brief of December 17, in her words: `docs/concert-halls-brief.md`. Story
 - Collision against building footprints from the pure layout functions, so it can be tested without WebGL.
 - Street level needs a facade kit: doors, cornices, balconies with flowers, shop fronts, the canal walk and a garden. From above, boxes are enough; at eye level they are not, which makes this kit most of the work.
 - Moving cameras make pixel art shimmer (R9). Snap the camera to the pixel grid whenever it stops, keep moves smooth, and measure how much shimmer is left while walking.
-- Pedestrians, cafe sitters and street musicians are in the city since Dec 19 (D41). Greeting them (storyboard 8) comes after the halls.
+- Pedestrians, cafe sitters and street musicians are in the city since Dec 19 (D41). Greeting them (storyboard 8): two can be talked to since Dec 25, and since Dec 28 a third at the bandstand; they call to whoever is new and lead them to the Conservatoire first (D64, D66, docs/friends.md).
+- The city keeps the real calendar since Dec 28: light snow in winter, showers now and then in spring (D69, docs/seasons.md).
 
 ### 11.2 Entering a building
 Walk up to a door and press Enter or click it: the doors open, light spills out, and one continuous camera path carries the visitor down a short corridor into the auditorium while the interior loads (it is lazy, like the plaza). Leaving is always one key or button away and walks back out to the street (brief 12F).
@@ -456,7 +463,7 @@ The beat comes from the score's tempo on the shared transport. A cue to a sectio
 - **Demo.** Screenshots she supplies, a video and the live deployment link. Nothing from an analyzed repo runs on this site (4.9).
 
 ### 11.7 CI and the music
-The repo-level tuning layer stays as it is: detuned only while CI is failing (D26). Making a single section dissonant needs a failing check tied to a module, which the daily data cannot do, so it is not built. No CI and stale data each get their own explicit, neutral display (brief 13).
+Changed Dec 24 (D58): CI no longer detunes a repo. The weather and La Diva show a failure. Making a single section dissonant needs a failing check tied to a module, which the daily data cannot do, so it is not built. No CI and stale data each get their own explicit, neutral display (brief 13).
 
 ### 11.8 Not adopted as written, and why
 - **Which hall a building opens.** PLAN 4.10 has one hall per theme with repos as sections; the brief gives every repo its own concert. Decided Dec 17: both. The domed hall plays the themed concert, with repos as sections, and each repo building opens its own concert, with modules as sections, built from the same interior kit.

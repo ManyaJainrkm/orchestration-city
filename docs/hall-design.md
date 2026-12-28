@@ -13,10 +13,11 @@ Target: `references/hall-interior-strings.webp` (local only). This page says wha
 
 - **Getting in.** The walk to the hall (D38) ends at its doors, and a link in the list view also opens `#/hall`. It is a lazy chunk like the plaza, so the 3 second list view never loads it. The first click on the door also unlocks audio, as browsers require. The music starts muffled behind the door and clears over about 1.5 seconds, as PLAN 5 says.
 - **The room,** after the reference: a proscenium stage with red curtains, a tall arched window behind the stage showing the sunset skyline, a chandelier, side balconies. It uses the same pixel pass, palette and batching as the plaza and a fixed camera in the aisle.
+- **The backdrop** (D67). Behind the orchestra hangs the project's own front page in a gold frame, from cords, over the middle window; the side windows keep the sunset. It is the picture the Conservatoire has (docs/site-data.md): a short film of the live site, a poster, or in other people's cities what the search finds. A film moves only while the music plays, and never with reduced motion. A dark page is lit up, or its text would be lost from the seats. The programme says where the picture is from. A repo without a picture keeps the whole window.
 - **The orchestra.** One section per repo, seated in an arc. Each section shows at most a few players, and the rest of its files share a back desk (PLAN 4.10). The repos play in config order with a bar of rest between them (score rules section 10). The section that is playing has its players bow on their own notes. The others sit still.
 - **What is playing,** in the DOM at full resolution: the repo, its CI state, and the phrase playing now, which links to that function in Evidence Mode. Every sound traces back to code (M3).
 - **Controls:** play and pause, previous and next section, volume and mute. They are reachable by keyboard. With `prefers-reduced-motion`, the stage stays still and the music is unchanged.
-- **CI is heard.** A failing repo's players are already out of tune in its score. The hall plays the score as written.
+- **CI is seen, not heard** (D58). The music is the same whether the tests pass or fail. The weather over the hall and La Diva show a failure.
 
 ### What a visitor sees on entering (owner, Dec 19)
 
@@ -62,6 +63,17 @@ Two of the mood images for this (an isometric theatre plaque and a pixel opera w
 **C. What gets cut if time runs short.** The PLAN 5 cut order is plaza weather, then hall animation polish. For the hall, I propose this order: cut the balconies and chandelier first, then bowing animation (players sit still and only light up when they play). Never cut: the music, the controls, the Evidence links and the sync gate.
 
 ## 4. Order of work
+
+**Changed by the owner on December 21: step 2, the room, was built first** (D45), one hall for each repo at `#/hall/<owner>/<name>`, entered through its gates in the city. As built:
+
+- A section is a folder that holds functions, whoever wrote them, or a file when all the code is in one folder (D46). At most five sections: folders the owner wrote in are named first, then the largest, and the rest share one called "Other". The largest section seats one musician for every three functions, from 3 to 6; the others fewer in proportion, at least 3. The largest sits at the left.
+- When teammates wrote part of a repo, the sections with the owner's code have gold names.
+- Selecting a section brings the camera to its players. The panel says how many of its functions are the owner's and lists those, each linked to its lines on GitHub. Its other files are linked with a count, and their functions are not named.
+- The programme has the summary, CI, code size, links to Evidence and GitHub, and "Visit the live site" when the project has one.
+- The light is warm, and dimmer and cooler when CI is failing or not known.
+- The players hold a ready pose. They do not pretend to play before there is sound, and the page says the music is still to come.
+- Every section plays strings, because today's scores are written for strings only. Brass or woodwind sections need a new score version, which the owner reviews.
+- Not built yet: sound, the Architecture Gallery, recent commits, and the plaque of technologies.
 
 Each step ends with something for you to hear or see, and your review, before the next one starts.
 

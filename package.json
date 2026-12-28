@@ -15,10 +15,12 @@
     "check:browser": "tsx scripts/check-browser-safe.ts",
     "audit:repos": "tsx scripts/audit.ts",
     "analyze:repos": "tsx scripts/analyze.ts",
+    "check:music": "tsx scripts/check-music.ts",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm check:browser && pnpm test",
     "compile:repos": "tsx scripts/compile.ts",
     "player": "tsx scripts/serve-player.ts",
     "render:clips": "tsx scripts/render.ts --clips",
+    "record:sites": "tsx scripts/record-sites.ts",
     "build:data": "tsx scripts/build-site.ts",
     "web": "pnpm --filter @orchestration-city/web dev",
     "build:web": "pnpm --filter @orchestration-city/web build"

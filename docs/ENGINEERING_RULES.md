@@ -42,7 +42,7 @@ Cut order if late: plaza weather first, then hall animation polish. Never cut te
 
 - Repos the owner does not own (`f1-t/agentic-ai`, `saksh12/firsthour`) are read only. Never fork or re-host them.
 - If such a repo has no CI, show the neutral "No CI configured" state. A CI pull request may be offered to its owners separately.
-- Contribution aware: the owner's code plays the melody, teammates' code plays softer accompaniment, and Evidence Mode lists only what the owner wrote.
+- Contribution aware: the whole repo plays, whoever wrote it. The owner's functions are marked as they play, get the middle of the piece when others wrote most of the code, and Evidence Mode lists only what the owner wrote (D51).
 - The config stores only the owner's GitHub login. Commit emails are resolved at run time and never written to any tracked file. Teammates' emails are never stored.
 
 ## Classified building
@@ -53,13 +53,13 @@ Internship work appears as plaque text only, supplied by the owner. No code and 
 
 - Never claim the music is a runtime trace. Say it comes from static structure.
 - Say "CI health", never "code quality".
-- "No CI configured" must never look like failure: neutral styling, never red, never detuned.
+- "No CI configured" must never look like failure: neutral styling, never red.
 - Say "unreferenced", never "dead code".
 - No invented numbers anywhere. Use `[N]` placeholders for metrics that have not been measured yet.
 - No em dashes or en dashes in any UI copy, README or docs.
 - Do not copy or adapt code from any other "git city" project. This project is original.
-- Never name the AI tools used to build this project in any tracked content: code, comments, commit messages, branch names, file and folder names, docs, package names, config keys or environment variable names. The README's AI Disclosure section says, in general words, how AI assistance was used (D33).
-- AI that does work in the product or in an analyzed repo may be mentioned where it matters: the embedding model behind job matching (D5), or the model a project calls, in that project's summary. Mention AI only where it does work that fixed rules could not do. Never suggest AI where the code follows fixed rules: the analysis, the music, CI status and Evidence Mode.
+- Never name the tools used to build this project in any tracked content: code, comments, commit messages, branch names, file and folder names, docs, package names, config keys or environment variable names.
+- AI that does work in the product or in an analyzed repo may be mentioned where it matters: the embedding model behind job matching (D5), or the model a project calls, in that project's summary. Mention AI only where it does work that fixed rules could not do. Never suggest AI where the code follows fixed rules: the analysis, the music, CI status and Evidence Mode (D33).
 
 ## Working process
 

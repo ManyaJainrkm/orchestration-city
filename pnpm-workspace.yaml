@@ -4,8 +4,20 @@ packages:
 allowBuilds:
   esbuild: true
   # Grammar packages ship native bindings we never use; only their .wasm files are loaded.
+  "@tree-sitter-grammars/tree-sitter-kotlin": false
+  tree-sitter-c: false
+  tree-sitter-c-sharp: false
+  tree-sitter-cpp: false
+  tree-sitter-go: false
+  tree-sitter-java: false
   tree-sitter-javascript: false
+  tree-sitter-php: false
   tree-sitter-python: false
+  tree-sitter-ruby: false
+  tree-sitter-rust: false
   tree-sitter-typescript: false
   # The deploy tool's local runtime; only "pages deploy" is used, which never starts it.
   workerd: false
+overrides:
+  # Listed by mistake as a dependency of the Kotlin grammar: a command-line tool it never uses.
+  "@tree-sitter-grammars/tree-sitter-kotlin>npm-check-updates": "-"

@@ -193,11 +193,11 @@ Every real choice: what was picked, the alternatives, and why. Newest decisions 
 - **Alternatives:** publish the full IR and filter in the browser; store ready-made GitHub links.
 - **Why:** the full IR would publish teammates' symbol names and line counts for no reason, and would be several times larger, which works against the 3 s list view. Links built from owner, name, commit and path cannot be redirected by repo content (PLAN 4.9).
 
-## D33. Where AI may be mentioned (decided, Dec 16; asked for by the owner)
+## D33. Where AI may be mentioned (decided, Dec 16; shortened Dec 24; asked for by the owner)
 
-- **Rule:** the AI tools used to build this project are never named in tracked content; the README's AI Disclosure section describes that help in general words, so the project does not read as all hand work when it was not. AI that does work in the product (the job matching embedding model, D5) or in an analyzed repo (a model a project calls) may be mentioned, only where it does work that fixed rules could not do.
-- **Alternatives:** no AI mentions at all (the earlier rule); naming every tool.
-- **Why:** the earlier rule banned all AI tool and vendor names, which hid real facts: D5 already names the embedding model, and Sage's summary needs to say it calls a language model. A disclosure is honest about how the project was built. Keeping AI out of the deterministic parts' descriptions keeps the main claim true: the same code always gives the same music.
+- **Rule:** AI may be mentioned only where it does work that fixed rules could not do: in the product (the job matching embedding model, D5) or in an analyzed repo (a model a project calls). The tools used to build this project are not named in tracked content.
+- **Alternatives:** no AI mentions at all (the earlier rule).
+- **Why:** the earlier rule hid real facts: D5 already names the embedding model, and Sage's summary needs to say it calls a language model. Keeping AI out of the deterministic parts' descriptions keeps the main claim true: the same code always gives the same music.
 
 ## D34. The daily deploy workflow (decided, Dec 17)
 
@@ -275,3 +275,241 @@ Every real choice: what was picked, the alternatives, and why. Newest decisions 
 - **Rule:** the hall schedules the trigger plan on `AudioContext.currentTime`, with a lookahead window, pause, volume and mute, and a low-pass filter for the door. Each frame, the stage reads the clock, subtracts the output latency and finds the notes sounding, so a dropped frame never desynchronizes it (PLAN 4.8). If time runs short, the hall is cut in this order: the balconies and chandelier, then the players' bowing. The music, the controls, the Evidence links and the sync gate are never cut (hall decision C, PLAN 5).
 - **Alternatives:** Tone.js's Transport and samplers.
 - **Why:** it keeps PLAN 4.8's principle, that visuals pull from the clock, without a dependency, and the hall chunk stays smaller. The cost is about 100 lines of scheduling code, covered by tests.
+
+## D44. The sunset reference sets the sky and the palette; stone barely reflects, water does (decided, Dec 21; asked for by the owner)
+
+- **Finding:** the sky did not match the owner's sunset reference, and the fixed 64 colours (D38) could not show its pastels. A first wet floor mirrored the city through 64 far-apart colours, so faint reflections jumped between hues and looked like broken glass.
+- **Rule:**
+  - The palette has 98 colours. The 34 new ones are the reference's sky and skyline, a ramp of five close paving shades, and a ramp of three for water at sunset.
+  - The sky is a pastel gradient from lilac overhead to cream and salmon at the skyline, with a low sun disc and billowing clouds. The far tower is an invented iron lattice, not a real landmark (PLAN 8).
+  - Paving is even stone slabs with thin joints, in rings round the fountain and in straight courses elsewhere. It mirrors at most about a tenth of what is above it, blurred, and keeps its own hue. Roads mirror nothing. The fountain and the canal are the only strong mirrors.
+  - A surface asks to be mirrored through a tiny alpha value (`MIRROR` in `motion.ts`), which the pixel pass reads.
+- **Alternatives:** a planar reflection, which draws the whole city twice; reflections baked into textures, which cannot follow the visitor.
+- **Why:** marching the depth buffer costs one short loop on the pixels that need it, and close palette steps keep a mild reflection mild. Measured on the laptop: 60 fps, slowest frame about 18 ms. The phone is not measured yet.
+
+## D45. One hall for each repo, its room before its sound, with a way into the live project (decided, Dec 21; asked for by the owner)
+
+- **Finding:** the owner asked for the halls' insides next, and whether visitors could open the real product from them. The storyboard already has a "Live Demo" panel. Of the addresses on GitHub, one was dead (Sage) and most were missing.
+- **Rule:**
+  - Each repo's gates in the city lead to its own hall, `#/hall/<owner>/<name>`. Evidence Mode stays at `#/repo/...` and is linked from the hall and the list.
+  - Sections, their names and their size come only from the repo's folders and the owner's functions in them (docs/hall-design.md, section 4).
+  - `live` in the config maps a repo to its public address, https only. A repo without one shows no button.
+  - Arms are worked out from where the hands must be, so the same code can later move each bow on its real notes.
+- **Alternatives:** one hall with a section for each repo (the first design); reading the address from GitHub's website field.
+- **Why:** the owner's storyboards show one repo to a hall, with its modules as sections. A dead link in a portfolio is worse than no link, so the owner chooses each address.
+
+## D46. A team hall seats the whole project and marks the owner's part (proposed, Dec 21; for the owner's review)
+
+- **Finding:** the owner opened the hall of `f1-t/agentic-ai` and saw only `tests` and `eval`. The sections were built from the owner's evidence, 76 of 3,655 functions, so the hall looked like a small, incomplete project.
+- **Rule:**
+  - A repo card carries `files`: each file with functions and how many, whoever wrote them, not counting template code. It holds no function names, line numbers or authors.
+  - The hall's sections come from all of those files. Folders the owner wrote in always keep their own name, and have gold names when others wrote part of the repo.
+  - A section's panel says how many functions are the owner's, and names only those. Evidence Mode is unchanged: it lists only what the owner wrote.
+- **Alternatives:** keep only the owner's folders and explain it in a note; publish teammates' function names too, which D32 rules out.
+- **Why:** a visitor should see what the project is, and which part of it is the owner's, without either being overstated. File paths and counts are facts about the repo and name no person.
+
+## D47. The Conservatoire is a gallery of every project, with filmed front pages (proposed, Dec 21; asked for by the owner)
+
+- **Finding:** the owner asked for each project as a picture in a gallery, showing the moving front pages of the ones with a website, and chose all projects over only the Conservatoire's five. Six have a live address that answers. Venn's, Sage's and setu's were found on the owner's own portfolio page. The owner approved showing all three on Dec 22.
+- **Rule:**
+  - `#/conservatoire` opens the gallery. The list view keeps its Conservatoire section, and the bandstand still leads to the list.
+  - A front page is shown as a short silent film, made on the owner's computer by `pnpm record:sites` and committed with its address and date. A film whose address is no longer the config's is not shown.
+  - A project with a poster its authors made shows that poster instead (added Dec 22 for PITWALL, the `agentic-ai` repo).
+  - A project with neither gets a painted poster with its real name. Nothing on a poster looks like a website the project does not have.
+  - Conservatoire repos and forks can have a `live` address too, set only in the config.
+- **Alternatives:** the live pages in frames inside the page, which would load six sites at once, wait for any that sleeps, and cannot be drawn as pixel art; filming in the daily deploy, which would then fail when one of those sites is down.
+- **Why:** a film always works, can be drawn as pixel art from a distance and shown sharp up close, and the real site is one press away. The films add about 5 MB to the repo and load only inside the gallery.
+
+## D48. Anyone's GitHub username becomes a city, built in their browser (proposed, Dec 22; asked for by the owner)
+
+- **Rule:**
+  - `#/city/<login>` reads that account's public repos from the GitHub API and the code host, and runs the same analyzer and compiler as the owner's city, in web workers in the visitor's own browser. There is no server, token, database or log. The username stays in the part of the address that browsers do not send.
+  - Eight repos are chosen for halls by the same kind of rule as the owner's, and the visitor can choose up to twelve. The rest are rooms in the Conservatoire, and forks go on the bandstand. Up to three repos of teams the account works in are among them (D59).
+  - Each repo is read within limits: at most 160 files and 2.5 MB. What was left out is said on the page.
+  - All code counts alike: git blame needs a clone, so no share is claimed for anyone. Job matching stays the owner's only.
+- **Alternatives:** a server with a token, which would need a database, limits and money, and would see who looks up whom; building cities ahead of time for known accounts.
+- **Why:** it works for every account the moment it is typed, costs nothing to run, and learns nothing about the visitor. The price, stated plainly: GitHub allows 60 requests an hour from one network without a token, which is about three new cities. Repos already read are kept for the session.
+- **Order:** PLAN sections 9 and 10 put visitor cities and La Diva after every December 24 gate. The owner asked for both on Dec 22, and that request is the go. Gates still open at that point: the blind listening test, the matching benchmark, the load gate, browser tests with the accessibility scan, and the README.
+
+## D49. More languages, and notebooks (proposed, Dec 22)
+
+- **Finding:** many accounts would have had no halls, because only Python, JavaScript and TypeScript were read.
+- **Rule:** the analyzer also reads the languages listed in `packages/pipeline/src/grammars.ts`, and the code cells of Jupyter notebooks, each with its pinned grammar and one fixture. Calls in them are resolved by name within the same rules (D25). The owner's own config keeps its shorter list, so no repo of hers changes place without her word.
+- **Alternatives:** halls without music for other languages.
+- **Why:** the music comes from functions and calls, which these languages all have.
+
+## D50. A fork joins the bandstand for work on any branch (proposed, Dec 22; asked for by the owner)
+
+- **Finding:** `UPYOG-NIUA` was left out: none of its default branch's commits are the owner's, but another branch has three, and three pull requests were merged in the owner's fork. `UPYOG-DevOps` has one commit on another branch.
+- **Rule:** a fork is shown when the owner has commits on any branch, and the card says which commits are on other branches, and links the pull requests.
+- **Alternatives:** the default branch only, which hides how forks are normally used.
+- **Why:** contributions to someone else's project live on branches. The card says exactly where the work is, and does not say the original project took it.
+
+## D51. Score version 2: each repo its own piece, played by the whole repo (proposed, Dec 22 to 23; asked for by the owner)
+
+- **Finding:** in version 1 every repo played in E minor at one speed with one form, so they sounded alike, and only the owner's functions had tunes. In a team project the owner's part is often small (1.9% of the lines in `agentic-ai`), and many people's repos would have had almost no music.
+- **Rule** (`docs/score-rules.md`):
+  - What starts the code picks the piece, its decisions pick the mode, the length of its functions the speed, its folders the instruments. Names are spelled as notes: the repo's is the theme, a function's its tune.
+  - Everyone's code plays. Only starter templates and code nothing calls stay in the background.
+  - When others wrote most of the code, the middle of the piece is kept for the owner's functions, and each function of the owner's is marked "my code" while it plays.
+  - The programme gives every reason in words, with the repo's own numbers.
+- **Changes earlier decisions:** D28 (the melody was the owner's code only; the length was 8 periods) and D32 as far as function names go: a score names the functions it plays, whoever wrote them. It names no person. Evidence Mode still lists only the owner's.
+- **Alternatives:** a language model that writes the music, which could not be explained and would differ each time; mapping raw numbers straight to pitches, which can be explained but does not sound like music; keeping team repos to the owner's part.
+- **Why:** both methods have a name and a history (musical cryptograms, and parameter mapping in data sonification), so the answer to "why does it sound like this" is a sentence, not a guess.
+
+## D52. Only recorded strings, harp and light percussion (decided, Dec 23; asked for by the owner)
+
+- **Finding:** the owner did not like the synthesized instruments, and asked for harps, violins and a light bossa nova beat.
+- **Rule:**
+  - Every instrument is a recording from VSCO 2 Community Edition, commit 44030090 (CC0): bowed strings, plucked violin, harp, and shaker, drum, claves, congas and triangle. 115 more files were downloaded with the owner's permission, encoded once and committed like the others (D42).
+  - The kind of code picks a section's instrument, and no two sections of a repo share one.
+  - The beat plays only for repos with commits in the last 30 days, and the programme says so (chosen by the owner).
+- **Alternatives:** keep the winds and brass, which were synthesized; a beat for every repo, which would make them more alike.
+- **Why:** recordings of real instruments sound like an orchestra, and an instrument for each kind of code can be explained. The committed sounds grow from 6.3 to 8.2 MB, loaded only when music starts, and only the instruments a piece uses.
+
+## D53. The hall plays by itself, and a seat is a place to read (decided, Dec 22; asked for by the owner)
+
+- **Rule:** the music starts when the doors open if the visitor has already clicked in the page, which browsers require. The controls are in a strip above the stage, so they do not cover the player's character. Taking a seat opens the README and the code files beside the stage, or neither, while the orchestra plays.
+- **Alternatives:** a separate page for the files, which would stop the music.
+- **Why:** the two things a visitor comes for, the project and the performance, can be had at once. README and code are shown as text only, never as live markup.
+
+## D54. The city has sounds of its own, and music through the doors (decided, Dec 23; asked for by the owner)
+
+- **Rule:** water, birds, wind, footsteps, cars and the bicycle are made in the browser from noise and simple tones, by where the player stands. Near a hall, its own theme can be heard through the doors. One mute button and one volume serve the whole site.
+- **Alternatives:** recordings, which would add megabytes to the first view of the city.
+- **Why:** they load nothing, and they lead the visitor to a hall by ear.
+
+## D55. A bicycle, and traffic that makes way (decided, Dec 23; asked for by the owner)
+
+- **Rule:** the player can take a bicycle anywhere outside. Up speeds up, down brakes. Cars ahead slow down and pull aside, and people step out of the way. Nothing can be hit, and there are no crashes.
+- **Alternatives:** real traffic rules with collisions.
+- **Why:** it is for looking at the city faster, not a driving game.
+
+## D56. A page for every file of a repo (decided, Dec 23; asked for by the owner)
+
+- **Finding:** a hall's evidence lists only files with functions to play, so a site of mostly HTML and styles seemed to be one file.
+- **Rule:** the Files page lists every file of the repo by folder and says of each why it is or is not in the music.
+- **Alternatives:** adding files without functions to the evidence, which would blur what the music is made of.
+- **Why:** nothing of a project is hidden, and the music still claims only what it uses.
+
+## D57. The Conservatoire finds a picture for every room, in anybody's city (decided, Dec 23; asked for by the owner)
+
+- **Rule:** for each repo, in this order: the front page of its live site, a web page in the repo, a screenshot or poster that its README or folders show, a chart from a notebook. A repo with none of these keeps a painted poster. Nothing that is fetched is ever run.
+- **Limits, stated plainly:** PDF posters are not shown, images that GitHub keeps outside the repo can only be linked, and a page that is empty without its own server is passed over.
+- **Alternatives:** a painted poster for every repo, which would show nothing of the work.
+
+## D58. Every score is checked against the rules of music theory (decided, Dec 24; asked for by the owner)
+
+- **Finding:** the owner heard that `agentic-ai` did not sound like a normal orchestration. Of 70 repos checked against textbook rules, 69 broke at least one. The harp's recordings were up to 30 hundredths of a semitone flat.
+- **Rule:** the compiler works by the laws in `packages/compiler/src/laws.ts` (docs/score-rules.md, section 5), and `pnpm check:music` fails if any bar of any score breaks one. Every recording is measured and played in tune. The beat suits the kind of piece: marches have no bossa nova. The staff shows each instrument in its own clef.
+- **Changes earlier decisions:** a repo with failing tests no longer plays out of tune (D26). Its weather and La Diva say that.
+- **Cost, stated plainly:** about six in ten letters of a name keep their own note. The others move to the nearest note that fits the chord.
+- **Alternatives:** correcting only the scores that sounded wrong, which would leave every new visitor's city unchecked.
+- **Why:** a rule that is checked holds for repos nobody has listened to.
+
+## D59. La Diva comes from real failures, and any past one can be seen again (decided, Dec 24; asked for by the owner)
+
+- **Finding:** only 5 of 12 sampled accounts had anything to look back on. Failures of publishing jobs and of other branches were not counted, and repos shared with a team under an organization were missing from visitors' cities, among them a teammate's.
+- **Rule:** docs/la-diva.md. She comes by herself only for failing tests of a default branch, as before. Flashback also covers other workflows of the default branch, and runs the city's owner started on other branches. A visitor's city has up to three repos of teams the account has worked in, with at least four commits of theirs made there since the repo was opened.
+- **After:** 9 of the same 12 accounts have something real to replay. The other three have no failed runs of their own, and the panel says so.
+- **Alternatives:** made-up incidents for accounts without any, which the brief forbids.
+- **Why:** a flashback is only worth seeing if it happened.
+
+## D60. La Diva's band is made of recorded metal instruments (decided, Dec 24; asked for by the owner)
+
+- **Rule:** when she comes the city's music stops and a metal band plays: electric guitars, bass guitar and drums, no synthesizers. Her voice is the high one; the solo (D61) plays when she is silent. Every note has a reason (docs/la-diva.md, section 5).
+- **Recordings:** 140 files (44 MB) from three CC0 libraries at fixed commits, downloaded with the owner's permission. 104 short sounds are made of them, 1.7 MB, loaded only when she comes (D42).
+- **Amplifier:** the guitar recordings are the bare strings. The distortion is worked out in the browser, so it can grow as she comes nearer and with how bad the failure is.
+- **Alternatives:** a finished recording of a band, which could not follow the repo's key, theme or the length of her walk; synthesized guitars, which the owner ruled out.
+- **Why:** the same evening works in anybody's city, and it is still a real guitar.
+
+## D61. La Diva sings with the owner's own voice, and her guitarist has a solo (decided, Dec 25; asked for by the owner)
+
+- **Voice:** a 30 second recording the owner hummed. 16 seconds of held notes are used, 200 kB. Each note of a song is one of them at another pitch, by laying out the cycles of its wave again (PSOLA, Moulines and Charpentier 1990). The recording itself stays out of the repository.
+- **Tune (replaced by D63, back since D65):** the eight phrases of the same recording, the owner's own and not from an existing song (confirmed Dec 25), on the beat and in the failing repo's key turned minor. The tune written for her before is gone.
+- **Words:** she sings without words, because the recording does. The words are shown as in an opera house.
+- **Solo (replaced by D63, back since D65):** composed once, eight bars, from the last fall of her tune. It has to be memorable (one figure, four times), hard (13 notes a second at the end), and right (chord notes on the beat, the leading note resolved by her). All of that is tested, and so is whether two hands could play it.
+- **Its high notes** are made from the highest recorded string by the same method as the voice, not downloaded.
+- **Out of tune:** at most 21 hundredths of a semitone now, before up to 84. A solo and a voice that answer each other have to agree.
+- **Alternatives:** recordings of a trained singer, which the owner's own voice replaced; a solo made by rule from each repo's code, which would be different every time and remembered by nobody. The repo is in it by its key, and its own theme comes just before.
+
+## D62. When La Diva comes by herself, only those looking on are shown the film (decided, Dec 25)
+
+- **Rule:** an arrival nobody asked for cuts to the film if the visitor has not moved or looked round for four seconds. Any key or drag gives the view back, and so does the end of her song. A visitor who is walking keeps walking, and finds "Watch" in the panel.
+- **After her song** the arrival turns into her stay, so "Not tonight" can be reached at once. Before, it could be reached only after a refresh.
+- **The ground shakes** with her heels, by two degrees at the most. Not with reduced motion.
+- **Reduced motion:** up to nine still pictures and a "Next picture" button, instead of one.
+- **Alternatives:** always the film, which takes the controls away; never the film, where a visitor looking the wrong way misses her altogether.
+
+## D63. La Diva scolds, once, and can be paused (decided, Dec 25; asked for by the owner; the tune and the solo undone by D65)
+
+- **Finding:** while `agentic-ai` failed she sang her song at its hall in a loop, for as long as the visitor stayed: theme, solo and a seven second note, 42 seconds a round. The owner found the tune too emotional, the solo too long, and no way to stop her.
+- **Rule:** she sings once, on arriving. Afterwards she waits in silence, tapping a heel, and the city's own music plays again. "Pause her" (P) holds everything where it is.
+- **Tune:** a telling-off made of the playground taunt (flat 3, 1, 4) in short notes that drop at the end, with words a strict parent would say. The hummed tune of D61 is no longer used; the voice is.
+- **Shorter:** at the hall 20 seconds instead of 42. The solo is four bars instead of eight, and made of the taunt.
+- **Harmony:** the chords under her prefer to stay on the tonic, and the flat sixth, the chord of laments, is made expensive.
+- **Alternatives:** the same song at a lower volume, which would still be the wrong character; a setting to loop or not, which nobody would look for.
+- **Why:** the joke is that she is unimpressed. A lament makes her care.
+
+## D64. Two people in every city to talk to: a guide and a flirt (decided, Dec 25; asked for by the owner)
+
+- **Rule:** Théo waits in the first view and, if befriended, walks the visitor to four places that have a story. Colette on the bridge flirts, and remembers the other of the two players by the nose (docs/friends.md).
+- **Stories are data:** each is a fact of that account's repos with a condition for telling it, and he says how it is known. So it works for any account, and a city with nothing to tell has a short walk.
+- **Lines are written by hand,** not generated: they are checked by tests, cost nothing, and say the same true thing every time.
+- **Never in the way:** nobody speaks first, walking off ends any talk, and only one box is ever open.
+- **Remembered in the browser only,** as a few flags and story ids. A story's id holds the commit, so new code makes it news.
+- **Alternatives:** a guided tour with arrows, which takes the city away from the visitor; everybody in the street having a line, which is noise; lines made up on the spot, which could say things that are not true of somebody's code.
+- **Why:** a visitor who does not know what is interesting here should not have to find it alone.
+
+## D65. La Diva has her old song back, and still sings it only once (decided, Dec 28; asked for by the owner)
+
+- **Finding:** the owner heard the scolding tune of D63 and its four-bar solo and found both worse: too complicated.
+- **Rule:** the song, the solo, the voice, the band and her gestures are those of D61 again, unchanged. From D63 stays what was wrong before: she sings once, then waits in silence while the city's own music plays, and she can be paused or skipped.
+- **Checked:** at the hall of `agentic-ai`, in the running city: every sound of her band falls in one performance of 36 seconds, and none in the minute after it.
+- **Alternatives:** a third tune, which nobody asked for. The scolding version is kept outside the repository.
+- **Why:** the repetition was the fault. The tune was not.
+
+## D66. The guides speak first, lead from just in front, and nothing closes unread (decided, Dec 28; asked for by the owner)
+
+- **Finding:** somebody new walked into the bandstand, got a list of forks, and took that for the whole city. The Conservatoire, the best part, was known only to those who already knew.
+- **Rule:** Théo calls out to whoever is new and offers the Conservatoire first. A third friend, Margot, stands at the bandstand and says that this is not all of it. This changes "nobody speaks first" of D64: a guide calls one line, once, and it can be ignored.
+- **Whose city:** the visitor of their own city is greeted as its mayor and builder. In the site's own city he speaks of Manya. For any other account he asks, because the page cannot know and must not pretend to.
+- **Leading:** two metres in front, at the visitor's speed. Before, he kept four metres ahead at his own pace, and Colette ran.
+- **Something new each time:** more than twenty small stories, told in turn. His life is invented, the city's history is what happened, and La Diva's visits stay with the record.
+- **Reading:** a line stays until it is answered or closed, or until it could be read and the visitor has walked off. Before, a runner lost it after a second.
+- **Alternatives:** an arrow or a banner to the Conservatoire, which says where but not why; walking exactly beside the visitor, where a guide cannot be followed; closing a line after a fixed time.
+- **Why:** a city that has to be found by luck is a list of projects.
+
+## D67. A project's own front page hangs behind its orchestra (decided, Dec 28; the owner's idea)
+
+- **Rule:** the picture the Conservatoire has of a project hangs on the stage, in front of the middle window. The side windows still show the sunset. In other people's cities it is whatever picture the gallery finds; without one the window stays.
+- **It moves with the music only,** so that a silent hall is still, and never with reduced motion.
+- **Dark pages** are lit up by laying the picture over itself as light. Shrunk to the size of a stage, thin pale text on black would otherwise be gone.
+- **Alternatives:** the page in the window itself, which takes away the sunset and looks like a mistake in the glass; a screen beside the stage, where nobody looks.
+- **Why:** the hall plays the code, and now it also shows what the code is for.
+
+## D68. La Diva never quotes the orchestra (decided, Dec 28; asked for by the owner)
+
+- **Finding:** the owner heard La Diva's vocals in the last seconds of `agentic-ai`, from 1:34. They were: at the hall she sang the failing repo's theme, its name spelled in notes, and the orchestra ends on that theme. 13 notes in a row, the same pitches and the same rhythm.
+- **Rule:** at the hall she sings the last couplet of her own tune, and her band no longer plays the theme as its riff. From the repo she takes only the key. Her tune, her solo and her voice are unchanged.
+- **Checked:** her song is the same whatever notes a repo has. The longest run she shares with any melody of the ten halls is now 3 notes, in one hall 4, which is chance.
+- **Changes:** the part of D59 and D61 in which the repo is in her song by its theme. It is still named on the bill, and she stands in front of it.
+- **Alternatives:** another theme for the orchestra, which would no longer be the repo's name; the theme for the guitars only, which would still be heard as hers.
+- **Why:** a quotation nobody was told about sounds like a fault.
+
+## D69. The city has seasons, by the real calendar (decided, Dec 28; asked for by the owner)
+
+- **Rule:** light snow from late November, all there is of it in January, gone by the middle of March; from then to the end of May a shower now and then (docs/seasons.md).
+- **Not a repo's weather:** a cloud over one hall still means failing tests. The season is over everything, bright, and explained in the line under the city.
+- **Worked out, not looked up:** from the visitor's date and time alone. No weather service, no location.
+- **Alternatives:** the real weather of Paris, which needs a service and would rain on half of all visitors; snow as a layer over the picture, which slides over people as they walk.
+- **Why:** a reason to come back, and it makes no claim about anybody's code.
+
+## D70. Team repos say what the owner owned, and functions are "in my commits" (decided, Dec 28; asked for by the owner)
+
+- **Rule:**
+  - A team repo shows one line about what the owner owned, from `owned` in the config, in the owner's own words. It takes the place of a share of the lines on the list, the repo's page, the hall's programme and the gallery. Without a line, nothing is shown: no tool writes or guesses one.
+  - What git blame credits to the owner is called "in my commits", never "I wrote", everywhere on the site.
+  - The introduction leads with the walkable city and the code analysis. Music comes last, in a few words.
+- **Alternatives:** keep the share of lines, which says nothing about what the part was and undersells design, review and tests; take the line from the repo's README, which speaks for the whole team.
+- **Why:** blame knows whose commit last changed a line and nothing more, so the site claims no more than that. What somebody was responsible for is theirs to say.

@@ -27,7 +27,7 @@ Status: `[x]` done and reviewed by the owner, `[r]` built and checked, waiting f
 
 - [x] 3.1 Schema addition so non-analyzed repos carry their GitHub facts; shown to the owner line by line first. Approved as drafted (docs/all-repos-draft.md, D40).
 - [r] 3.2 Concert halls for the strongest, analyzed work, by a written rule; config can promote or demote.
-- [r] 3.3 The Conservatoire: one building with a room or window per smaller, earlier or course repo, with only what GitHub confirms (description, languages, CI, link).
+- [r] 3.3 The Conservatoire: one building with a room or window per smaller, earlier or course repo, with only what GitHub confirms (description, languages, CI, link). Inside, a gallery with a picture of every project (docs/gallery-design.md).
 - [r] 3.4 The bandstand: forks where the owner has commits, as "contributed to X", listing only the owner's commits. Forks without her commits stay out.
 - [r] 3.5 Private repos stay Classified plaques, with no name.
 
@@ -49,7 +49,7 @@ Status: `[x]` done and reviewed by the owner, `[r]` built and checked, waiting f
 - [ ] 4.14 Eight directions of movement with proper rear and side-rear poses.
 - [~] 4.15 Camera: trails slightly above and behind, gentle lag, visitor in the lower middle, no shake, comes closer when a wall is in the way.
 - [r] 4.16 Cannot walk through buildings, trunks, lamp posts or the water; crosses bridges.
-- [ ] 4.17 Greeting people: a wave or nod; people may wave back or show a short speech bubble; a dog to pet. Never all at once, never blocking movement.
+- [r] 4.17 Greeting people: three of them wave, show a speech bubble and can be talked to, and a line stays until it is read (docs/friends.md). A dog to pet is still to come. Never all at once, never blocking movement.
 - [ ] 4.18 Preview sequence of the 15 moments in the spec (idle, runs in each direction, stop, turn, secondary motion, balance correction, strap, look up, hesitate at a road, greet, run through a garden).
 
 ## 5. Inside a hall
@@ -61,6 +61,7 @@ Status: `[x]` done and reviewed by the owner, `[r]` built and checked, waiting f
 - [ ] 5.5 Only what the repo substantiates: sections named from real module structure; no invented "Backend" or "Frontend" labels.
 - [ ] 5.6 Looks like an opera house, behaves like an interactive codebase visualization, has the depth of a developer portfolio. Dashboards support it; they are not the main attraction.
 - [ ] 5.7 Walk out of the hall and back into the city, outside its gates.
+- [r] 5.8 The project's own front page hangs behind the orchestra, where there is one (D67).
 
 ## 6. The street and its people
 
@@ -136,4 +137,5 @@ Moved out of "after launch" into active scope by the owner. Everything here is r
 - [r] 9.15 The boulevard, the bridge streets and every hall's forecourt: flower barrows, buskers, people talking, cyclists, a stall and a cafe table, sitters on the forecourt benches and people looking up at the halls.
 - [r] 9.16 About 830 animated people at 60 fps: people behind the camera or past 95 m are not drawn, those near are posed every frame, the middle distance every second frame and the far every fourth.
 - [r] 9.17 Ten-view check in the running game from the start and the square, with collision and hall navigation retested (screenshots in references/progress/populated).
-- [ ] 9.18 Greeting interactions (a wave back, a dog to pet).
+- [r] 9.18 Greeting interactions: a guide with a walk through the city's own facts, somebody on the bridge, and one at the bandstand who shows the way to the Conservatoire (D64, D66). [ ] A dog to pet.
+- [r] 9.19 Seasons by the real calendar: light snow in winter, melting away by the middle of March, and a shower now and then in spring (D69, docs/seasons.md).
